@@ -25,10 +25,20 @@ if (pkg === "vtcode" || pkg === "hermes-agent") {
     // than Debian's python3. A pinned uv provisions a checksum-verified
     // 3.14 interpreter for the venv.
     execFileSync("python3", ["-m", "venv", "/opt/uv"]);
-    execFileSync("/opt/uv/bin/pip", ["install", "--no-cache-dir", "uv==0.9.5"], { stdio: "inherit" });
+    execFileSync("/opt/uv/bin/pip", ["install", "--no-cache-dir", "uv==0.13.5"], { stdio: "inherit" });
     const uvEnv = { ...process.env, UV_PYTHON_INSTALL_DIR: "/opt/uv-python", UV_NO_CACHE: "1" };
     execFileSync("/opt/uv/bin/uv", ["venv", "--python", "3.14", "/opt/hermes-venv"], { stdio: "inherit", env: uvEnv });
-    execFileSync("/opt/uv/bin/uv", ["pip", "install", "--python", "/opt/hermes-venv/bin/python", "-e", "/opt/hermes-agent"],
+    // `uv pip install` ignores `[tool.uv].override-dependencies` in pyproject.toml
+    // (which upstream uses to resolve Pillow/cryptography version pins); extract
+    // them into an explicit `--override` file so both pinned and latest builds work.
+    execFileSync("/opt/hermes-venv/bin/python", ["-c",
+      "import pathlib, tomllib; "
+      "d = tomllib.loads(pathlib.Path('/opt/hermes-agent/pyproject.toml').read_text()); "
+      "overrides = d.get('tool', {}).get('uv', {}).get('override-dependencies', []); "
+      "pathlib.Path('/tmp/uv-overrides.txt').write_text('\\n'.join(overrides) + ('\\n' if overrides else ''))"
+    ], { stdio: "inherit" });
+    execFileSync("/opt/uv/bin/uv", ["pip", "install", "--python", "/opt/hermes-venv/bin/python",
+      "--override", "/tmp/uv-overrides.txt", "-e", "/opt/hermes-agent"],
       { stdio: "inherit", env: uvEnv });
     // Newer source archives report their version only through the stamp
     // upstream packagers write; without one, `hermes --version` is unknown.

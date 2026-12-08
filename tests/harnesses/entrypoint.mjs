@@ -38,7 +38,7 @@ if (harness === "pi") {
       models: { "probe-model": { name: "Probe model", limit: { context: 32768, output: 2048 } } },
     } },
     model: "harness-test/probe-model", small_model: "harness-test/probe-model",
-    share: "disabled", autoupdate: false, permission: { "*": "deny", bash: "allow", external_directory: "allow" },
+    share: "disabled", autoupdate: false, permission: { "*": "deny", bash: "allow", shell: "allow", external_directory: "allow" },
   });
   Object.assign(env, { OPENCODE_DISABLE_AUTOUPDATE: "1", OPENCODE_DISABLE_MODELS_FETCH: "1",
     OPENCODE_DISABLE_PROJECT_CONFIG: "1", OPENCODE_DISABLE_AUTOCOMPACT: "1", OPENCODE_DISABLE_FFF: "1" });
@@ -186,6 +186,25 @@ requires_openai_auth = false
   Object.assign(env, { GEMINI_API_KEY: "not-a-secret", GOOGLE_GEMINI_BASE_URL: "http://127.0.0.1:8080" });
   command = "gemini";
   args = ["--model", "gemini-2.5-flash", "--skip-trust", "--yolo", "--output-format", "stream-json", "--prompt", prompt];
+} else if (harness === "kimi-code") {
+  mkdirSync("/tmp/kimi-code", { recursive: true });
+  writeFileSync("/tmp/kimi-code/config.toml", `
+telemetry = false
+auto_session_title = false
+default_model = "probe-model"
+[providers.harness-test]
+type = "openai"
+base_url = "http://gateway:8080/v1"
+api_key = "not-a-secret"
+[models.probe-model]
+provider = "harness-test"
+model = "probe-model"
+max_context_size = 32768
+`);
+  Object.assign(env, { KIMI_CODE_HOME: "/tmp/kimi-code", KIMI_DISABLE_TELEMETRY: "1",
+    KIMI_CODE_NO_AUTO_UPDATE: "1" });
+  command = "kimi";
+  args = ["--prompt", prompt, "--output-format", "stream-json"];
 } else {
   throw new Error("Unknown test harness");
 }
@@ -203,7 +222,8 @@ if (discoveryNonce) {
     // with a probe: do not download skills@latest or alter Cline's code.
     mkdirSync("/tmp/probe-bin");
     writeFileSync("/tmp/probe-bin/npx", `#!/bin/sh
-[ "$#" = 3 ] && [ "$1" = -y ] && [ "$2" = skills@latest ] && [ "$3" = list ] || exit 97
+[ "$#" = 3 ] && [ "$1" = -y ] && [ "$3" = list ] || exit 97
+case "$2" in skills@latest|skills@[0-9]*) ;; *) exit 97 ;; esac
 exec /usr/local/bin/agent-probe /artifacts/nonagent.json ${discoveryNonce} --discover
 `, { mode: 0o755 });
     execFileSync("/usr/local/bin/cline", ["skill", "list"], {

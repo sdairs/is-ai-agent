@@ -13,9 +13,11 @@ class Handler(BaseHTTPRequestHandler):
     evidence = {"calls": [], "results": [], "final_responses": 0}
 
     def do_GET(self):
-        if self.path != "/evidence":
-            return self.error(404)
-        self.json_response(self.evidence)
+        if self.path == "/evidence":
+            return self.json_response(self.evidence)
+        if self.path.split("?", 1)[0] == "/v1/models":
+            return self.json_response({"object": "list", "data": [{"id": "probe-model", "object": "model"}]})
+        return self.error(404)
 
     def json_response(self, value):
         self.send_response(200)
@@ -75,17 +77,27 @@ class Handler(BaseHTTPRequestHandler):
                        if self.is_shell(t.get("function", {}).get("name", ""))]
         submit = next((t["function"] for t in body.get("tools", [])
                        if t.get("function", {}).get("name") == "submit"), None)
+        submit_and_exit = next((t["function"] for t in body.get("tools", [])
+                                if t.get("function", {}).get("name") == "submit_and_exit"), None)
         if completed or not shell_tools:
             delta = {"content": "Probe command completed."}
             reason = "stop"
             if completed:
                 self.evidence["final_responses"] += 1
                 # Junie's normal completion protocol requires its submit tool.
-                # This does not execute a command or supply detection markers.
+                # Cline >= 3.0.75 defaults one-shot runs to yolo mode, which
+                # requires submit_and_exit. Neither executes a command or
+                # supplies detection markers.
                 if submit and "solution_summary" in submit.get("parameters", {}).get("properties", {}):
                     delta = {"tool_calls": [{"index": 0, "id": "finishprobe", "type": "function", "function": {
                         "name": "submit", "arguments": json.dumps({"solution_summary":
                             "### Summary\n- Ran detector probe.\n### Changes\n- Created probe artifact.\n### Verification\n- Command returned its result."}),
+                    }}]}
+                    reason = "tool_calls"
+                elif submit_and_exit and {"summary", "verified"} <= set(submit_and_exit.get("parameters", {}).get("properties", {})):
+                    delta = {"tool_calls": [{"index": 0, "id": "finishprobe", "type": "function", "function": {
+                        "name": "submit_and_exit", "arguments": json.dumps({
+                            "summary": "Probe command completed.", "verified": True}),
                     }}]}
                     reason = "tool_calls"
         else:
