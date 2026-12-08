@@ -40,8 +40,10 @@ jobs:
         run: |
           cargo fmt --check
           cargo test --locked
+          cargo test --locked --no-default-features --lib
           cargo clippy --all-targets -- -D warnings
-          cargo doc --no-deps
+          cargo clippy --no-default-features --lib -- -D warnings
+          RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
           rustfmt --edition 2024 --check tests/harnesses/probe.rs
       - name: Audit detection against captured environments
         run: python3 tests/harnesses/audit_detection.py
@@ -51,6 +53,22 @@ jobs:
         env:
           PYTHONDONTWRITEBYTECODE: '1'
         run: python3 -m unittest discover -s tests/harnesses -p 'test_*.py'
+
+  msrv:
+    name: MSRV (Rust 1.85)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: '1.85.0'
+      - name: Verify MSRV builds (std and no_std)
+        run: |
+          cargo check --locked --all-targets
+          cargo check --locked --no-default-features --lib
 
   harness:
     needs: checks

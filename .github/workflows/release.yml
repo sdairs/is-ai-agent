@@ -37,7 +37,9 @@ jobs:
           fi
 
       - name: Run tests
-        run: cargo test --verbose
+        run: |
+          cargo test --locked --verbose
+          cargo test --locked --no-default-features --lib
 
       - name: Verify published crate contents
         run: python3 .github/scripts/check-package.py
