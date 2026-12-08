@@ -52,7 +52,11 @@ jobs:
       - name: Check evidence verifiers and gateway
         env:
           PYTHONDONTWRITEBYTECODE: '1'
-        run: python3 -m unittest discover -s tests/harnesses -p 'test_*.py'
+        run: |
+          node --check tests/harnesses/install.mjs
+          node --check tests/harnesses/entrypoint.mjs
+          node --check tests/harnesses/discover.mjs
+          python3 -m unittest discover -s tests/harnesses -p 'test_*.py'
 
   msrv:
     name: MSRV (Rust 1.85)
