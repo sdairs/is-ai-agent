@@ -794,6 +794,25 @@ fn tier1_agents_detect_with_expected_predicates_and_sessions() {
     assert!(captured_env(&[("AUTOHAND_CLI", "true")]).is_none());
     let agent = captured_env(&[("AUTOHAND_CLI", "1")]).unwrap();
     assert_eq!(agent.id, AgentId::Autohand);
+
+    // Vercel Labs fx
+    assert!(captured_env(&[("FX_SESSION_ID", "   ")]).is_none());
+    let agent = captured_env(&[("AI_AGENT", "fx"), ("FX_SESSION_ID", "fx-sess-1")]).unwrap();
+    assert_eq!(agent.id, AgentId::Fx);
+    assert_eq!(agent.name, "fx");
+    assert_eq!(agent.session_id.as_deref(), Some("fx-sess-1"));
+    for var in [
+        "FX_SESSION_ID",
+        "FX_AGENT",
+        "FX_PARENT_SESSION_ID",
+        "FX_BIN",
+    ] {
+        let agent = captured_env(&[(var, "val")]).unwrap();
+        assert_eq!(agent.id, AgentId::Fx, "var={var}");
+    }
+    for config_var in ["FX_HOME", "FX_MODEL", "FX_THEME", "FX_PROVIDER"] {
+        assert!(captured_env(&[(config_var, "x")]).is_none(), "{config_var}");
+    }
 }
 
 #[test]

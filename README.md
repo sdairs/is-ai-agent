@@ -141,6 +141,7 @@ The value is opaque: pair it with `agent.id`, and account for the scope below be
 | Grok Bot | `CURSOR_CONVERSATION_ID` | Nonblank. |
 | Muse | `JARVIS_SESSION_ID` | Nonblank, only after Muse identity is established (`JARVIS_SESSION_ID` alone never establishes identity). |
 | Frontier Agent | `APODEX_SESSION_ID` | Nonblank; resumable run session ID. |
+| fx | `FX_SESSION_ID` | Nonblank; top-level conversation session ID (stripped by `fx` when absent). |
 
 New session sources reject whitespace-only values and preserve accepted values exactly. `DSH_PTY_SESSION_ID`, `KILO_RUN_ID`, `HERMES_SESSION_THREAD_ID` and trace context are not substitutes for these session IDs. Junie's observed `MATTERHORN_SESSION_ID` remains a research lead. There is no `GEMINI_CLI_SESSION_ID` rule.
 
@@ -198,6 +199,7 @@ scrub_command(&mut cmd);
    | `MistralVibe` / Mistral Vibe | `mistral-vibe`; `vibe` | Exact `VIBE_SESSION=1` | [v3.1.1](https://github.com/mistralai/mistral-vibe/releases/tag/v3.1.1) (`vibe/core/utils/shell.py`). |
    | `LettaCode` / Letta Code | `letta-code`; `letta` | Nonblank `LETTA_AGENT_ID`, `LETTA_CONVERSATION_ID` | `letta-ai/letta-code` (`src/tools/impl/shell-env.ts`). |
    | `Autohand` / Autohand Code | `autohand`; `autohand-code` | Exact `AUTOHAND_CLI=1` | `autohandai/code-cli` (`src/actions/command.ts`); launcher-level scope. |
+   | `Fx` / fx | `fx`; `vercel-fx` | `AI_AGENT=fx`, nonblank `FX_SESSION_ID`, `FX_AGENT`, `FX_PARENT_SESSION_ID`, `FX_BIN` | `vercel-labs/fx` (`src/core/child_env/child_env.zig`); excludes config vars (`FX_HOME`, `FX_MODEL`, `FX_THEME`, etc.). |
    | `MimoCode` / MiMo Code | `mimo-code`; `mimocode`, `mimo` | Exact `MIMOCODE=1`, nonblank `MIMOCODE_PID`, before OpenCode | `XiaomiMiMo/MiMo-Code` (`packages/cli/src/index.ts`). |
    | `QoderCli` / Qoder CLI | `qoder-cli`; `qoder`, `qodercli`, `qoder-cn-cli`, `qoder_cn_cli` | Nonblank `QODER_CLI`, `QODERCN_CLI`, `QODER_AGENT`, `QODER_PROJECT_DIR`, `QODER_PLUGIN_ROOT`, `QODER_PLUGIN_DATA`, before Claude Code | Qoder docs & `aliyun/aliyun-cli` (`util/agent.go`); Qoder also injects `CLAUDECODE=1`. |
    | `MiniMaxCode` / MiniMax Code | `minimax-code`; `minimax`, `mcode`, `mavis` | Nonblank `MAVIS_SESSION_TRANSFER_CLIENT`, before Pi and OpenCode | Desktop runtime marker verified in `aliyun/aliyun-cli`. |

@@ -606,6 +606,13 @@ define_agents! {
         aliases: [],
         session_vars: [],
     },
+    /// Vercel Labs `fx` coding agent CLI.
+    Fx => {
+        slug: "fx",
+        name: "fx",
+        aliases: ["vercel-fx"],
+        session_vars: [Nonblank("FX_SESSION_ID")],
+    },
     /// Moonshot AI Kimi Code CLI.
     KimiCode => {
         slug: "kimi-code",
@@ -1204,6 +1211,10 @@ const RULES: &[(EnvPredicate, AgentId)] = &[
     (Nonblank("LETTA_AGENT_ID"), AgentId::LettaCode),
     (Nonblank("LETTA_CONVERSATION_ID"), AgentId::LettaCode),
     (Exact("AUTOHAND_CLI", "1"), AgentId::Autohand),
+    (Nonblank("FX_SESSION_ID"), AgentId::Fx),
+    (Nonblank("FX_AGENT"), AgentId::Fx),
+    (Nonblank("FX_PARENT_SESSION_ID"), AgentId::Fx),
+    (Nonblank("FX_BIN"), AgentId::Fx),
     (Exact("OR_APP_NAME", "Aider"), AgentId::Aider),
     (Nonblank("CODEWHALE_AGENT_PROJECT"), AgentId::CodeWhale),
     (Nonblank("CODEWHALE_AGENT_POSTURE"), AgentId::CodeWhale),
