@@ -10,7 +10,7 @@ Detection provides cooperative attribution from environment variables and a smal
 
 ```toml
 [dependencies]
-is-ai-agent = "0.7"
+is-ai-agent = "0.8"
 ```
 
 ## Command-line tool
