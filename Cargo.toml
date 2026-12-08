@@ -26,9 +26,14 @@ categories = ["command-line-interface", "development-tools"]
 
 [features]
 default = ["std"]
-std = []
+std = ["serde?/std"]
+serde = ["dep:serde"]
 
 [dependencies]
+serde = { version = "1", default-features = false, features = ["alloc"], optional = true }
+
+[package.metadata.docs.rs]
+all-features = true
 
 [[bin]]
 name = "is-ai-agent"

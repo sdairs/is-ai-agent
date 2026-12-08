@@ -1,9 +1,10 @@
 name: Release
 
 # Runs when a GitHub release is published:
-#   verify  -> tag matches Cargo.toml, tests and crate contents pass
+#   verify   -> tag matches Cargo.toml, tests and crate contents pass
 #   binaries -> build the CLI per target and attach archives to the release
-#   publish -> cargo publish (last, because crates.io is irreversible)
+#   publish  -> cargo publish (because crates.io is irreversible)
+#   homebrew -> update Formula/is-ai-agent.rb in sdairs/homebrew-tap (optional)
 #
 # Assets are named `is-ai-agent-<tag>-<target>.{tar.gz,zip}` so mise can pick
 # one by OS/arch: `mise use -g github:sdairs/is-ai-agent`.
@@ -39,7 +40,9 @@ jobs:
       - name: Run tests
         run: |
           cargo test --locked --verbose
+          cargo test --locked --all-features --verbose
           cargo test --locked --no-default-features --lib
+          cargo test --locked --no-default-features --features serde --lib
 
       - name: Verify published crate contents
         run: python3 .github/scripts/check-package.py
@@ -90,3 +93,67 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: cargo publish --locked
+
+  homebrew:
+    name: Update Homebrew tap
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Update Formula/is-ai-agent.rb in sdairs/homebrew-tap
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          TAP_REPO: sdairs/homebrew-tap
+        run: |
+          set -euo pipefail
+          if [ -z "${HOMEBREW_TAP_TOKEN:-}" ]; then
+            echo "Skipping Homebrew tap update (HOMEBREW_TAP_TOKEN is not set)."
+            exit 0
+          fi
+
+          WORK_DIR="$(mktemp -d)"
+          trap 'rm -rf "$WORK_DIR"' EXIT
+
+          mkdir -p "$WORK_DIR/checksums"
+          for target in \
+            aarch64-apple-darwin \
+            x86_64-apple-darwin \
+            aarch64-unknown-linux-musl \
+            x86_64-unknown-linux-musl; do
+            gh release download "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --pattern "is-ai-agent-${RELEASE_TAG}-${target}.sha256" \
+              --dir "$WORK_DIR/checksums"
+          done
+
+          cat > "$WORK_DIR/askpass.sh" <<'EOF'
+          #!/bin/sh
+          exec printf '%s\n' "$HOMEBREW_TAP_TOKEN"
+          EOF
+          chmod 700 "$WORK_DIR/askpass.sh"
+
+          export GIT_ASKPASS="$WORK_DIR/askpass.sh"
+          export GIT_TERMINAL_PROMPT=0
+          git clone --depth 1 "https://x-access-token@github.com/${TAP_REPO}.git" "$WORK_DIR/tap"
+
+          python3 scripts/render-homebrew-formula.py \
+            --version "$RELEASE_TAG" \
+            --checksum-dir "$WORK_DIR/checksums" \
+            --output "$WORK_DIR/tap/Formula/is-ai-agent.rb"
+
+          cd "$WORK_DIR/tap"
+          if git diff --quiet -- Formula/is-ai-agent.rb && [ -z "$(git status --porcelain -- Formula/is-ai-agent.rb)" ]; then
+            echo "Formula/is-ai-agent.rb is already up to date for ${RELEASE_TAG}."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/is-ai-agent.rb
+          git commit -m "is-ai-agent ${RELEASE_TAG#v}"
+          git push origin HEAD

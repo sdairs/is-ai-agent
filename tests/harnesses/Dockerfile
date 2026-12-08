@@ -6,7 +6,7 @@ COPY examples ./examples
 COPY tests/harnesses/probe.rs tests/harnesses/probe.rs
 # Register the lab-only probe in this disposable build, never in the crate.
 RUN printf '\n[[example]]\nname = "probe"\npath = "tests/harnesses/probe.rs"\n' >> Cargo.toml \
-    && cargo build --locked --offline --release --example probe
+    && cargo build --locked --release --example probe
 
 FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \

@@ -18,7 +18,7 @@
 //! not prove a human caller. See the [detection reference] for supported
 //! harnesses, marker predicates, aliases, and exclusions.
 //!
-//! [detection reference]: https://github.com/sdairs/is-ai-agent#detection-order
+//! [detection reference]: https://github.com/sdairs/is-ai-agent/blob/main/docs/detection.md#detection-order
 //!
 //! ```no_run
 //! if is_ai_agent::is_ai_agent() {
@@ -74,7 +74,7 @@ pub struct Agent {
     /// retain its startup ID. Cursor trace and Warp run IDs have no guaranteed
     /// conversation-wide scope. See the [session reference] for each source.
     ///
-    /// [session reference]: https://github.com/sdairs/is-ai-agent#session-id
+    /// [session reference]: https://github.com/sdairs/is-ai-agent/blob/main/docs/detection.md#session-id
     pub session_id: Option<String>,
     /// Raw [W3C Trace Context] `TRACEPARENT` from the environment, suitable for
     /// forwarding downstream. It may be inherited and does not establish
@@ -1951,6 +1951,158 @@ fn classify_generic_value(value: &str) -> AgentId {
     AgentId::Unknown
 }
 
+#[cfg(feature = "serde")]
+mod serde_impl {
+    use super::{
+        Agent, AgentId, DetectionReport, IgnoredSignal, MatchedSignal, Signal, SignalKind,
+    };
+    use core::fmt;
+    use core::str::FromStr;
+    use serde::de::{self, Deserializer, Visitor};
+    use serde::ser::{SerializeStruct, Serializer};
+    use serde::{Deserialize, Serialize};
+
+    impl Serialize for AgentId {
+        fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            serializer.serialize_str(self.as_str())
+        }
+    }
+
+    impl<'de> Deserialize<'de> for AgentId {
+        fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            struct AgentIdVisitor;
+
+            impl Visitor<'_> for AgentIdVisitor {
+                type Value = AgentId;
+
+                fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                    formatter.write_str("a canonical AI agent slug, alias, or \"unknown\"")
+                }
+
+                fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
+                    AgentId::from_str(value).map_err(E::custom)
+                }
+            }
+
+            deserializer.deserialize_str(AgentIdVisitor)
+        }
+    }
+
+    impl Serialize for Signal {
+        fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            match self {
+                Signal::EnvVar { name, value } => {
+                    let mut state = serializer.serialize_struct("Signal", 3)?;
+                    state.serialize_field("type", "env")?;
+                    state.serialize_field("name", name)?;
+                    state.serialize_field("value", value)?;
+                    state.end()
+                }
+                Signal::File { path } => {
+                    let mut state = serializer.serialize_struct("Signal", 2)?;
+                    state.serialize_field("type", "file")?;
+                    state.serialize_field("path", path)?;
+                    state.end()
+                }
+            }
+        }
+    }
+
+    impl Serialize for SignalKind {
+        fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            let label = match self {
+                SignalKind::Generic => "generic",
+                SignalKind::Refinement => "refinement",
+                SignalKind::ToolEnv => "tool_env",
+                SignalKind::File => "file",
+                SignalKind::GenericFallback => "generic_fallback",
+            };
+            serializer.serialize_str(label)
+        }
+    }
+
+    impl<'de> Deserialize<'de> for SignalKind {
+        fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            struct SignalKindVisitor;
+
+            impl Visitor<'_> for SignalKindVisitor {
+                type Value = SignalKind;
+
+                fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                    formatter.write_str(
+                        "one of \"generic\", \"refinement\", \"tool_env\", \"file\", or \"generic_fallback\"",
+                    )
+                }
+
+                fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
+                    match value {
+                        "generic" => Ok(SignalKind::Generic),
+                        "refinement" => Ok(SignalKind::Refinement),
+                        "tool_env" => Ok(SignalKind::ToolEnv),
+                        "file" => Ok(SignalKind::File),
+                        "generic_fallback" => Ok(SignalKind::GenericFallback),
+                        other => Err(E::unknown_variant(
+                            other,
+                            &[
+                                "generic",
+                                "refinement",
+                                "tool_env",
+                                "file",
+                                "generic_fallback",
+                            ],
+                        )),
+                    }
+                }
+            }
+
+            deserializer.deserialize_str(SignalKindVisitor)
+        }
+    }
+
+    impl Serialize for Agent {
+        fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            let mut state = serializer.serialize_struct("Agent", 5)?;
+            state.serialize_field("id", &self.id)?;
+            state.serialize_field("name", self.name)?;
+            state.serialize_field("signal", &self.signal)?;
+            state.serialize_field("session_id", &self.session_id)?;
+            state.serialize_field("traceparent", &self.traceparent)?;
+            state.end()
+        }
+    }
+
+    impl Serialize for MatchedSignal {
+        fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            let mut state = serializer.serialize_struct("MatchedSignal", 3)?;
+            state.serialize_field("agent", &self.agent)?;
+            state.serialize_field("signal", &self.signal)?;
+            state.serialize_field("kind", &self.kind)?;
+            state.end()
+        }
+    }
+
+    impl Serialize for IgnoredSignal {
+        fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            let mut state = serializer.serialize_struct("IgnoredSignal", 3)?;
+            state.serialize_field("name", self.name)?;
+            state.serialize_field("value", &self.value)?;
+            state.serialize_field("reason", self.reason)?;
+            state.end()
+        }
+    }
+
+    impl Serialize for DetectionReport {
+        fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            let mut state = serializer.serialize_struct("DetectionReport", 4)?;
+            state.serialize_field("primary", &self.primary)?;
+            state.serialize_field("matches", &self.matches)?;
+            state.serialize_field("signals", &self.signals)?;
+            state.serialize_field("ignored", &self.ignored)?;
+            state.end()
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2922,5 +3074,323 @@ mod tests {
                 "val={val}"
             );
         }
+    }
+}
+
+#[cfg(all(test, feature = "serde"))]
+mod serde_tests {
+    use super::*;
+    use alloc::string::ToString;
+    use serde::Deserialize;
+    use serde::de::value::{Error as DeError, StrDeserializer};
+    use serde::ser::{self, Serialize, SerializeSeq, SerializeStruct, Serializer};
+
+    #[derive(Debug)]
+    struct JsonError(String);
+
+    impl fmt::Display for JsonError {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str(&self.0)
+        }
+    }
+
+    impl core::error::Error for JsonError {}
+
+    impl ser::Error for JsonError {
+        fn custom<T: fmt::Display>(msg: T) -> Self {
+            Self(msg.to_string())
+        }
+    }
+
+    struct MiniJson {
+        out: String,
+    }
+
+    impl MiniJson {
+        fn to_string<T: Serialize + ?Sized>(value: &T) -> String {
+            let mut ser = Self { out: String::new() };
+            value.serialize(&mut ser).expect("serialization succeeds");
+            ser.out
+        }
+
+        fn push_str(&mut self, value: &str) {
+            self.out.push('"');
+            for c in value.chars() {
+                match c {
+                    '"' => self.out.push_str("\\\""),
+                    '\\' => self.out.push_str("\\\\"),
+                    c => self.out.push(c),
+                }
+            }
+            self.out.push('"');
+        }
+    }
+
+    struct SeqSer<'a> {
+        ser: &'a mut MiniJson,
+        first: bool,
+    }
+
+    impl SerializeSeq for SeqSer<'_> {
+        type Ok = ();
+        type Error = JsonError;
+
+        fn serialize_element<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), JsonError> {
+            if !self.first {
+                self.ser.out.push(',');
+            }
+            self.first = false;
+            value.serialize(&mut *self.ser)
+        }
+
+        fn end(self) -> Result<(), JsonError> {
+            self.ser.out.push(']');
+            Ok(())
+        }
+    }
+
+    struct StructSer<'a> {
+        ser: &'a mut MiniJson,
+        first: bool,
+    }
+
+    impl SerializeStruct for StructSer<'_> {
+        type Ok = ();
+        type Error = JsonError;
+
+        fn serialize_field<T: Serialize + ?Sized>(
+            &mut self,
+            key: &'static str,
+            value: &T,
+        ) -> Result<(), JsonError> {
+            if !self.first {
+                self.ser.out.push(',');
+            }
+            self.first = false;
+            self.ser.push_str(key);
+            self.ser.out.push(':');
+            value.serialize(&mut *self.ser)
+        }
+
+        fn end(self) -> Result<(), JsonError> {
+            self.ser.out.push('}');
+            Ok(())
+        }
+    }
+
+    impl<'a> Serializer for &'a mut MiniJson {
+        type Ok = ();
+        type Error = JsonError;
+        type SerializeSeq = SeqSer<'a>;
+        type SerializeTuple = ser::Impossible<(), JsonError>;
+        type SerializeTupleStruct = ser::Impossible<(), JsonError>;
+        type SerializeTupleVariant = ser::Impossible<(), JsonError>;
+        type SerializeMap = ser::Impossible<(), JsonError>;
+        type SerializeStruct = StructSer<'a>;
+        type SerializeStructVariant = ser::Impossible<(), JsonError>;
+
+        fn serialize_bool(self, v: bool) -> Result<(), JsonError> {
+            self.out.push_str(if v { "true" } else { "false" });
+            Ok(())
+        }
+        fn serialize_i8(self, _v: i8) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_i16(self, _v: i16) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_i32(self, _v: i32) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_i64(self, _v: i64) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_u8(self, _v: u8) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_u16(self, _v: u16) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_u32(self, _v: u32) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_u64(self, _v: u64) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_f32(self, _v: f32) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_f64(self, _v: f64) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_char(self, _v: char) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_str(self, v: &str) -> Result<(), JsonError> {
+            self.push_str(v);
+            Ok(())
+        }
+        fn serialize_bytes(self, _v: &[u8]) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_none(self) -> Result<(), JsonError> {
+            self.out.push_str("null");
+            Ok(())
+        }
+        fn serialize_some<T: Serialize + ?Sized>(self, value: &T) -> Result<(), JsonError> {
+            value.serialize(self)
+        }
+        fn serialize_unit(self) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_unit_struct(self, _name: &'static str) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_unit_variant(
+            self,
+            _n: &'static str,
+            _i: u32,
+            _v: &'static str,
+        ) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_newtype_struct<T: Serialize + ?Sized>(
+            self,
+            _n: &'static str,
+            _v: &T,
+        ) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_newtype_variant<T: Serialize + ?Sized>(
+            self,
+            _n: &'static str,
+            _i: u32,
+            _v: &'static str,
+            _val: &T,
+        ) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_seq(self, _len: Option<usize>) -> Result<Self::SerializeSeq, JsonError> {
+            self.out.push('[');
+            Ok(SeqSer {
+                ser: self,
+                first: true,
+            })
+        }
+        fn serialize_tuple(self, _len: usize) -> Result<Self::SerializeTuple, JsonError> {
+            unimplemented!()
+        }
+        fn serialize_tuple_struct(
+            self,
+            _n: &'static str,
+            _l: usize,
+        ) -> Result<Self::SerializeTupleStruct, JsonError> {
+            unimplemented!()
+        }
+        fn serialize_tuple_variant(
+            self,
+            _n: &'static str,
+            _i: u32,
+            _v: &'static str,
+            _l: usize,
+        ) -> Result<Self::SerializeTupleVariant, JsonError> {
+            unimplemented!()
+        }
+        fn serialize_map(self, _len: Option<usize>) -> Result<Self::SerializeMap, JsonError> {
+            unimplemented!()
+        }
+        fn serialize_struct(
+            self,
+            _name: &'static str,
+            _len: usize,
+        ) -> Result<Self::SerializeStruct, JsonError> {
+            self.out.push('{');
+            Ok(StructSer {
+                ser: self,
+                first: true,
+            })
+        }
+        fn serialize_struct_variant(
+            self,
+            _n: &'static str,
+            _i: u32,
+            _v: &'static str,
+            _l: usize,
+        ) -> Result<Self::SerializeStructVariant, JsonError> {
+            unimplemented!()
+        }
+    }
+
+    fn de_str<'de, T: Deserialize<'de>>(input: &'de str) -> Result<T, DeError> {
+        T::deserialize(StrDeserializer::<DeError>::new(input))
+    }
+
+    #[test]
+    fn agent_id_round_trips_all_variants_and_aliases() {
+        for &id in AgentId::all() {
+            let serialized = MiniJson::to_string(&id);
+            assert_eq!(serialized, format!("\"{}\"", id.as_str()));
+            let parsed: AgentId = de_str(id.as_str()).expect("canonical slug deserializes");
+            assert_eq!(parsed, id);
+        }
+
+        assert_eq!(MiniJson::to_string(&AgentId::Unknown), "\"unknown\"");
+        assert_eq!(de_str::<AgentId>("unknown").unwrap(), AgentId::Unknown);
+        assert_eq!(de_str::<AgentId>("claude").unwrap(), AgentId::ClaudeCode);
+        assert!(de_str::<AgentId>("definitely-not-an-agent").is_err());
+    }
+
+    #[test]
+    fn signal_kind_round_trips_all_variants() {
+        let cases = [
+            (SignalKind::Generic, "generic"),
+            (SignalKind::Refinement, "refinement"),
+            (SignalKind::ToolEnv, "tool_env"),
+            (SignalKind::File, "file"),
+            (SignalKind::GenericFallback, "generic_fallback"),
+        ];
+        for (kind, expected) in cases {
+            assert_eq!(MiniJson::to_string(&kind), format!("\"{expected}\""));
+            assert_eq!(de_str::<SignalKind>(expected).unwrap(), kind);
+        }
+        assert!(de_str::<SignalKind>("bogus").is_err());
+    }
+
+    #[test]
+    fn signal_and_agent_and_report_serialize_with_stable_schema() {
+        let env_sig = Signal::EnvVar {
+            name: "CLAUDECODE",
+            value: "1".to_string(),
+        };
+        assert_eq!(
+            MiniJson::to_string(&env_sig),
+            r#"{"type":"env","name":"CLAUDECODE","value":"1"}"#
+        );
+
+        let file_sig = Signal::File {
+            path: "/opt/.devin",
+        };
+        assert_eq!(
+            MiniJson::to_string(&file_sig),
+            r#"{"type":"file","path":"/opt/.devin"}"#
+        );
+
+        let report = Detector::from_env([
+            ("CLAUDECODE", "1"),
+            ("CLAUDE_CODE_SESSION_ID", "sess-42"),
+            ("AGENT", "false"),
+        ])
+        .explain();
+
+        let agent_json = MiniJson::to_string(report.primary.as_ref().unwrap());
+        assert_eq!(
+            agent_json,
+            r#"{"id":"claude-code","name":"Claude Code","signal":{"type":"env","name":"CLAUDECODE","value":"1"},"session_id":"sess-42","traceparent":null}"#
+        );
+
+        let report_json = MiniJson::to_string(&report);
+        assert!(report_json.contains(r#""primary":{"id":"claude-code""#));
+        assert!(report_json.contains(r#""kind":"tool_env""#));
+        assert!(report_json.contains(r#""ignored":[{"name":"AGENT","value":"false""#));
     }
 }

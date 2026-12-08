@@ -40,13 +40,19 @@ jobs:
         run: |
           cargo fmt --check
           cargo test --locked
+          cargo test --locked --all-features
           cargo test --locked --no-default-features --lib
+          cargo test --locked --no-default-features --features serde --lib
           cargo clippy --all-targets -- -D warnings
+          cargo clippy --all-targets --all-features -- -D warnings
           cargo clippy --no-default-features --lib -- -D warnings
-          RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
+          cargo clippy --no-default-features --features serde --lib -- -D warnings
+          RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features
           rustfmt --edition 2024 --check tests/harnesses/probe.rs
       - name: Audit detection against captured environments
         run: python3 tests/harnesses/audit_detection.py
+      - name: Verify generated agent docs are up to date
+        run: python3 scripts/sync-agents-doc.py --check
       - name: Verify published crate contents
         run: python3 .github/scripts/check-package.py
       - name: Check evidence verifiers and gateway
@@ -69,10 +75,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: '1.85.0'
-      - name: Verify MSRV builds (std and no_std)
+      - name: Verify MSRV builds (std, no_std, and serde)
         run: |
           cargo check --locked --all-targets
+          cargo check --locked --all-targets --all-features
           cargo check --locked --no-default-features --lib
+          cargo check --locked --no-default-features --features serde --lib
 
   harness:
     needs: checks
