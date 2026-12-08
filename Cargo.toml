@@ -2,10 +2,10 @@
 name = "is-ai-agent"
 version = "0.7.0"
 edition = "2024"
+rust-version = "1.85"
 description = "Detect whether a CLI is being invoked by an AI coding agent, and identify which one."
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/sdairs/is-ai-agent"
-homepage = "https://github.com/sdairs/is-ai-agent"
 documentation = "https://docs.rs/is-ai-agent"
 readme = "README.md"
 # Only library distribution files belong in the published crate. The harness
@@ -23,15 +23,31 @@ include = [
 keywords = ["ai", "agent", "cli", "detect", "claude"]
 categories = ["command-line-interface", "development-tools"]
 
+[features]
+default = ["std"]
+std = []
+
 [dependencies]
 
 [[bin]]
 name = "is-ai-agent"
 path = "src/main.rs"
+required-features = ["std"]
 
 [[example]]
 name = "detect"
 path = "examples/detect.rs"
+required-features = ["std"]
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-v{ version }-{ target }.{ archive-format }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"
+
+[package.metadata.binstall.overrides.aarch64-pc-windows-msvc]
+pkg-fmt = "zip"
 
 [profile.release]
 codegen-units = 1

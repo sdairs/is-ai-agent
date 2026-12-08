@@ -443,6 +443,7 @@ fn new_generic_names_display_names_and_canonical_slugs_round_trip() {
 fn copilot_whole_name_aliases_and_removed_rule_identities_remain_supported() {
     for (value, id) in [
         ("github_copilot_app_agent", AgentId::GitHubCopilot),
+        ("github_copilot_cloud_agent", AgentId::GitHubCopilot),
         ("github_copilot_vscode_agent", AgentId::GitHubCopilot),
         ("grok", AgentId::GrokCli),
         ("grok-cli", AgentId::GrokCli),
@@ -566,7 +567,8 @@ fn deferred_configuration_and_metadata_do_not_establish_identity() {
         ("PI_PROVIDER", "example-provider"),
         ("PI_CODING_AGENT_DIR", "/synthetic/pi"),
         ("GEMINI_CLI_SESSION_ID", "not-a-supported-export"),
-        ("OPENCODE_SESSION_ID", "not-a-supported-export"),
+        ("CRUSH_SESSION_ID", "hook-only-not-identity"),
+        ("AGENT_SESSION_ID", "generic-not-identity"),
         (
             "TRACEPARENT",
             "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
@@ -581,6 +583,47 @@ fn deferred_configuration_and_metadata_do_not_establish_identity() {
     ])
     .unwrap();
     assert_eq!(agent.id, AgentId::Codex);
+}
+
+#[test]
+fn opencode_v2_goose_and_crush_session_ids_respect_scope_and_nonblank() {
+    // OpenCode v2 exports OPENCODE_SESSION_ID on shell-tool commands.
+    for blank in ["", " \t\n"] {
+        assert!(captured_env(&[("OPENCODE_SESSION_ID", blank)]).is_none());
+    }
+    let agent = captured_env(&[("OPENCODE", "1"), ("OPENCODE_SESSION_ID", "oc-sess-1")]).unwrap();
+    assert_eq!(agent.id, AgentId::OpenCode);
+    assert_eq!(agent.session_id.as_deref(), Some("oc-sess-1"));
+
+    // OPENCODE_SESSION_ID alone also identifies OpenCode, while KILO=1 still wins.
+    let agent = captured_env(&[("OPENCODE_SESSION_ID", "oc-sess-2")]).unwrap();
+    assert_eq!(agent.id, AgentId::OpenCode);
+    assert_eq!(agent.session_id.as_deref(), Some("oc-sess-2"));
+    let agent = captured_env(&[("KILO", "1"), ("OPENCODE_SESSION_ID", "oc-sess-2")]).unwrap();
+    assert_eq!(agent.id, AgentId::KiloCode);
+    assert_eq!(agent.session_id, None);
+
+    // Goose v1.60+ restores AGENT=goose / GOOSE_TERMINAL=1; AGENT_SESSION_ID
+    // resolves only after Goose identity is established.
+    let agent = captured_env(&[
+        ("AGENT", "goose"),
+        ("GOOSE_TERMINAL", "1"),
+        ("AGENT_SESSION_ID", "20261128_1"),
+    ])
+    .unwrap();
+    assert_eq!(agent.id, AgentId::Goose);
+    assert_eq!(agent.session_id.as_deref(), Some("20261128_1"));
+    let agent = captured_env(&[("GOOSE_TERMINAL", "1"), ("AGENT_SESSION_ID", "   ")]).unwrap();
+    assert_eq!(agent.id, AgentId::Goose);
+    assert_eq!(agent.session_id, None);
+
+    // Crush exports CRUSH_SESSION_ID to hook subprocesses.
+    let agent = captured_env(&[("CRUSH", "1"), ("CRUSH_SESSION_ID", "crush-sess-1")]).unwrap();
+    assert_eq!(agent.id, AgentId::Crush);
+    assert_eq!(agent.session_id.as_deref(), Some("crush-sess-1"));
+    let agent = captured_env(&[("CRUSH", "1"), ("CRUSH_SESSION_ID", " \t")]).unwrap();
+    assert_eq!(agent.id, AgentId::Crush);
+    assert_eq!(agent.session_id, None);
 }
 
 #[test]
@@ -717,4 +760,392 @@ fn captured_goose_and_cline_gaps_do_not_promote_ambiguous_ancestry() {
         ])
         .is_none()
     );
+}
+
+#[test]
+fn tier1_agents_detect_with_expected_predicates_and_sessions() {
+    // Kimi Code
+    assert!(captured_env(&[("KIMI_CODE_SESSION_ID", "  ")]).is_none());
+    let agent = captured_env(&[("KIMI_CODE_SESSION_ID", "kimi-sess-1")]).unwrap();
+    assert_eq!(agent.id, AgentId::KimiCode);
+    assert_eq!(agent.session_id.as_deref(), Some("kimi-sess-1"));
+
+    // Mistral Vibe (exact "1")
+    for bad in ["", " ", "0", "true", "1 "] {
+        assert!(captured_env(&[("VIBE_SESSION", bad)]).is_none(), "{bad:?}");
+    }
+    let agent = captured_env(&[("VIBE_SESSION", "1")]).unwrap();
+    assert_eq!(agent.id, AgentId::MistralVibe);
+    assert_eq!(agent.session_id, None);
+
+    // Letta Code
+    let agent = captured_env(&[
+        ("LETTA_AGENT_ID", "agent-42"),
+        ("LETTA_CONVERSATION_ID", "conv-99"),
+    ])
+    .unwrap();
+    assert_eq!(agent.id, AgentId::LettaCode);
+    assert_eq!(agent.session_id.as_deref(), Some("conv-99"));
+    let agent = captured_env(&[("LETTA_CONVERSATION_ID", "conv-only")]).unwrap();
+    assert_eq!(agent.id, AgentId::LettaCode);
+    assert_eq!(agent.session_id.as_deref(), Some("conv-only"));
+
+    // Autohand Code (exact "1")
+    assert!(captured_env(&[("AUTOHAND_CLI", "true")]).is_none());
+    let agent = captured_env(&[("AUTOHAND_CLI", "1")]).unwrap();
+    assert_eq!(agent.id, AgentId::Autohand);
+}
+
+#[test]
+fn tier2_cli_and_cloud_agents_detect_and_extract_sessions() {
+    for (vars, expected_id, expected_session) in [
+        (
+            &[("MIMOCODE", "1"), ("AGENT", "1")][..],
+            AgentId::MimoCode,
+            None,
+        ),
+        (&[("MIMOCODE_PID", "1234")][..], AgentId::MimoCode, None),
+        (
+            &[("QODER_CLI", "1"), ("QODER_SESSION_ID", "q-sess")][..],
+            AgentId::QoderCli,
+            Some("q-sess"),
+        ),
+        (
+            &[("QODERCN_CLI", "1"), ("QODERCN_SESSION_ID", "qcn-sess")][..],
+            AgentId::QoderCli,
+            Some("qcn-sess"),
+        ),
+        (
+            &[("MAVIS_SESSION_TRANSFER_CLIENT", "/opt/mavis")][..],
+            AgentId::MiniMaxCode,
+            None,
+        ),
+        (&[("MUSE_RELEASE_INFO", "0")][..], AgentId::MuseCode, None),
+        (
+            &[("ZCODE_SESSION_ID", "zc-1")][..],
+            AgentId::ZCode,
+            Some("zc-1"),
+        ),
+        (&[("DROID_CLI", "1")][..], AgentId::Droid, None),
+        (&[("DROID_PLUGIN_ROOT", "/p")][..], AgentId::Droid, None),
+        (
+            &[("OMP_BASH_SESSION", "s@12"), ("PI_SESSION_ID", "pi-s")][..],
+            AgentId::OhMyPi,
+            Some("pi-s"),
+        ),
+        (
+            &[("PI_TOOL_CALL_ID", "tc-1"), ("PI_SESSION_ID", "pi-s")][..],
+            AgentId::OhMyPi,
+            Some("pi-s"),
+        ),
+        (&[("OR_APP_NAME", "Aider")][..], AgentId::Aider, None),
+        (
+            &[
+                ("CODEWHALE_AGENT_PROJECT", "/work"),
+                ("CODEWHALE_AGENT_THREAD_ID", "cw-t1"),
+            ][..],
+            AgentId::CodeWhale,
+            Some("cw-t1"),
+        ),
+        (
+            &[("AI_AGENT", "sandbase-harness")][..],
+            AgentId::SandBaseHarness,
+            None,
+        ),
+        (
+            &[("SAND_AGENT", "1"), ("CURSOR_CONVERSATION_ID", "gb-c1")][..],
+            AgentId::GrokBot,
+            Some("gb-c1"),
+        ),
+        (
+            &[
+                ("CURSOR_AGENT", "1"),
+                ("SAND_MANIFEST_V2", "1"),
+                ("SAND_SUPERVISOR_ENABLED", "1"),
+            ][..],
+            AgentId::GrokBot,
+            None,
+        ),
+        (
+            &[("SAND_BOX_BOOT_ID", "boot-1")][..],
+            AgentId::GrokBot,
+            None,
+        ),
+        (
+            &[("QODER_WORK_INTEGRATION_PRODUCT", "qwenworkcn")][..],
+            AgentId::QwenWork,
+            None,
+        ),
+        (
+            &[("QODERWORK_EXECUTION_ENV", "desktop")][..],
+            AgentId::QwenWork,
+            None,
+        ),
+        (
+            &[("WORKBUDDY_APPLICATION_NAME", "WorkBuddy")][..],
+            AgentId::WorkBuddy,
+            None,
+        ),
+        (
+            &[("JARVIS_IS_ASSIGNED", "1"), ("JARVIS_SESSION_ID", "j-1")][..],
+            AgentId::Muse,
+            Some("j-1"),
+        ),
+        (
+            &[("HATCH_API_SOCKET", "/tmp/h.sock")][..],
+            AgentId::Muse,
+            None,
+        ),
+        (
+            &[("MANUS_OPERATOR_PLATFORM", "mac")][..],
+            AgentId::Cue,
+            None,
+        ),
+        (
+            &[("MANUS_ADDON_RUNTIME_SPEC_PATH", "/etc/spec")][..],
+            AgentId::Manus,
+            None,
+        ),
+        (
+            &[("DOUBAO_OFFICE_AGENT_NAME", "assistant")][..],
+            AgentId::DoubaoWork,
+            None,
+        ),
+        (
+            &[("APODEX_SESSION_ID", "20260812-react")][..],
+            AgentId::FrontierAgent,
+            Some("20260812-react"),
+        ),
+        (&[("DEVIN_DIR", "/home/devin")][..], AgentId::Devin, None),
+        (
+            &[("INSTINCT_OUTER_TOOL_USE_ID", "tu-1")][..],
+            AgentId::Instinct,
+            None,
+        ),
+        (&[("TODAY_ENV", "production")][..], AgentId::Today, None),
+        (
+            &[("GEMINI_WORKSPACE_DIR", "/tmp/ws")][..],
+            AgentId::GeminiTasks,
+            None,
+        ),
+        (
+            &[("HOME", "/home/jules"), ("USER", "swebot")][..],
+            AgentId::Jules,
+            None,
+        ),
+        (
+            &[("TERM_PROGRAM", "zed"), ("PAGER", ""), ("GIT_PAGER", "cat")][..],
+            AgentId::Zed,
+            None,
+        ),
+        (
+            &[("WINDSURF_CASCADE_TERMINAL", "1")][..],
+            AgentId::Windsurf,
+            None,
+        ),
+        (&[("ASTRBOT_CLI", "1")][..], AgentId::AstrBot, None),
+        (&[("ROO_ACTIVE", "1")][..], AgentId::RooCode, None),
+        (
+            &[
+                ("ANTIGRAVITY_CLI_ALIAS", "ag"),
+                ("ANTIGRAVITY_TRAJECTORY_ID", "traj-1"),
+            ][..],
+            AgentId::Antigravity,
+            Some("traj-1"),
+        ),
+        (
+            &[("KIRO_AGENT_PATH", "/k"), ("KIRO_SESSION_ID", "k-s1")][..],
+            AgentId::Kiro,
+            Some("k-s1"),
+        ),
+        (
+            &[
+                ("CURSOR_AGENT", "1"),
+                ("CURSOR_CONVERSATION_ID", "conv-1"),
+                ("CURSOR_TRACE_ID", "trace-1"),
+            ][..],
+            AgentId::Cursor,
+            Some("conv-1"),
+        ),
+    ] {
+        let agent = captured_env(vars).expect("expected agent detection");
+        assert_eq!(agent.id, expected_id, "vars={vars:?}");
+        assert_eq!(
+            agent.session_id.as_deref(),
+            expected_session,
+            "vars={vars:?}"
+        );
+    }
+}
+
+#[test]
+fn new_agent_fork_and_sandbox_precedence_rules_hold() {
+    // WorkBuddy > CodeBuddy > Claude Code
+    assert_eq!(
+        captured_env(&[
+            ("WORKBUDDY_APP_NAME", "WorkBuddy"),
+            ("CODEBUDDY", "1"),
+            ("CLAUDECODE", "1"),
+        ])
+        .unwrap()
+        .id,
+        AgentId::WorkBuddy
+    );
+    // QwenWork > Qoder CLI > Claude Code, and QwenWork > Qwen Code
+    assert_eq!(
+        captured_env(&[
+            ("QODER_WORK_INTEGRATION_PRODUCT", "qwenworkcn"),
+            ("QODER_CLI", "1"),
+            ("QWEN_CODE", "1"),
+            ("CLAUDECODE", "1"),
+        ])
+        .unwrap()
+        .id,
+        AgentId::QwenWork
+    );
+    // Qoder CLI > Claude Code (Qoder injects CLAUDECODE=1)
+    assert_eq!(
+        captured_env(&[("QODER_CLI", "1"), ("CLAUDECODE", "1")])
+            .unwrap()
+            .id,
+        AgentId::QoderCli
+    );
+    // ZCode > Claude Code (ZCode dual-writes CLAUDE_CODE_SESSION_ID)
+    assert_eq!(
+        captured_env(&[
+            ("ZCODE_SESSION_ID", "zc-1"),
+            ("CLAUDE_CODE_SESSION_ID", "zc-1"),
+        ])
+        .unwrap()
+        .id,
+        AgentId::ZCode
+    );
+    // Oh My Pi > Pi (Oh My Pi sets PI_SESSION_ID)
+    assert_eq!(
+        captured_env(&[("OMP_BASH_SESSION", "s@1"), ("PI_SESSION_ID", "s")])
+            .unwrap()
+            .id,
+        AgentId::OhMyPi
+    );
+    // MiMo Code > OpenCode
+    assert_eq!(
+        captured_env(&[("MIMOCODE", "1"), ("OPENCODE", "1")])
+            .unwrap()
+            .id,
+        AgentId::MimoCode
+    );
+    // Grok Bot > Cursor / Cursor CLI
+    assert_eq!(
+        captured_env(&[
+            ("SAND_AGENT", "1"),
+            ("CURSOR_AGENT", "1"),
+            ("CURSOR_EXTENSION_HOST_ROLE", "agent-exec"),
+        ])
+        .unwrap()
+        .id,
+        AgentId::GrokBot
+    );
+    // Cue > Manus
+    assert_eq!(
+        captured_env(&[
+            ("MANUS_OPERATOR_PLATFORM", "mac"),
+            ("MANUS_ADDON_RUNTIME_SPECS_REVISION", "r1"),
+        ])
+        .unwrap()
+        .id,
+        AgentId::Cue
+    );
+    // Outer sandbox/VM/terminal fallbacks defer to explicit CLI agents
+    assert_eq!(
+        captured_env(&[
+            ("CLAUDECODE", "1"),
+            ("DEVIN_DIR", "/home/devin"),
+            ("INSTINCT_OUTER_TOOL_USE_ID", "tu-1"),
+            ("TODAY_ENV", "production"),
+            ("GEMINI_WORKSPACE_DIR", "/tmp/ws"),
+            ("HOME", "/home/jules"),
+            ("USER", "swebot"),
+            ("TERM_PROGRAM", "zed"),
+            ("PAGER", ""),
+            ("GIT_PAGER", "cat"),
+        ])
+        .unwrap()
+        .id,
+        AgentId::ClaudeCode
+    );
+    // Devin > Instinct > Today > GeminiTasks
+    assert_eq!(
+        captured_env(&[
+            ("DEVIN_DIR", "/home/devin"),
+            ("INSTINCT_OUTER_TOOL_USE_ID", "tu-1"),
+        ])
+        .unwrap()
+        .id,
+        AgentId::Devin
+    );
+    assert_eq!(
+        captured_env(&[
+            ("TODAY_ENV", "production"),
+            ("GEMINI_WORKSPACE_DIR", "/tmp/ws"),
+        ])
+        .unwrap()
+        .id,
+        AgentId::Today
+    );
+}
+
+#[test]
+fn new_agent_negative_controls_do_not_false_positive() {
+    // Partial Grok Bot cloud combo (missing CURSOR_AGENT or second SAND_* var)
+    assert!(
+        captured_env(&[("SAND_MANIFEST_V2", "1"), ("SAND_SUPERVISOR_ENABLED", "1"),]).is_none()
+    );
+    // Human Zed terminal without agent pager overrides
+    assert!(captured_env(&[("TERM_PROGRAM", "zed"), ("ZED_TERM", "true")]).is_none());
+    assert!(
+        captured_env(&[
+            ("TERM_PROGRAM", "zed"),
+            ("PAGER", "less"),
+            ("GIT_PAGER", "cat"),
+        ])
+        .is_none()
+    );
+    // Partial Jules VM vars
+    assert!(captured_env(&[("HOME", "/home/jules")]).is_none());
+    assert!(captured_env(&[("USER", "swebot")]).is_none());
+    // Wrong case on Aider's OR_APP_NAME
+    assert!(captured_env(&[("OR_APP_NAME", "aider")]).is_none());
+    // Excluded generic/config vars from Tier 2/3 research
+    for (var, val) in [
+        ("JARVIS_SESSION_ID", "generic-session"),
+        ("QODER_SESSION_ID", "startup-config"),
+        ("QWENWORK_BASE_URL", "https://example.test"),
+        ("EXEC_FROM", "script"),
+        ("CODEIUM_EDITOR_APP_ROOT", "/opt/windsurf"),
+    ] {
+        assert!(captured_env(&[(var, val)]).is_none(), "{var}");
+    }
+}
+
+#[test]
+fn oss_declaration_only_harnesses_classify_via_generic_vars() {
+    for (slug, expected) in [
+        ("sandbase-harness", AgentId::SandBaseHarness),
+        ("claw-code", AgentId::ClawCode),
+        ("reasonix", AgentId::Reasonix),
+        ("deepagents", AgentId::DeepAgents),
+        ("prime-agent", AgentId::PrimeAgent),
+        ("jcode", AgentId::Jcode),
+        ("codebuff", AgentId::Codebuff),
+        ("hi", AgentId::Hi),
+        ("nanobot", AgentId::Nanobot),
+        ("zeroclaw", AgentId::ZeroClaw),
+        ("nanoclaw", AgentId::NanoClaw),
+        ("picoclaw", AgentId::PicoClaw),
+        ("ironclaw", AgentId::IronClaw),
+    ] {
+        let agent = captured_env(&[("AI_AGENT", slug)]).unwrap();
+        assert_eq!(agent.id, expected, "slug={slug}");
+        assert_eq!(agent.id.as_str(), slug);
+    }
 }
