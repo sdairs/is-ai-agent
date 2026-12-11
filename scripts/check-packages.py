@@ -297,25 +297,30 @@ def check_csharp(tmp: Path, **_kwargs) -> str:
     out_dir.mkdir(parents=True, exist_ok=True)
     empty_source.mkdir(parents=True, exist_ok=True)
 
-    run_cmd(
-        [
-            "dotnet",
-            "pack",
-            str(csproj),
-            "-c",
-            "Release",
-            "-o",
-            str(out_dir),
-            "-p:UseArtifactsOutput=true",
-            f"-p:ArtifactsPath={artifacts_dir}",
-            f"-p:RestoreSources={empty_source}",
-            "--nologo",
-            "-v",
-            "q",
-        ],
-        cwd=ROOT,
-        label="dotnet pack",
-    )
+    base_cmd = [
+        "dotnet",
+        "pack",
+        str(csproj),
+        "-c",
+        "Release",
+        "-o",
+        str(out_dir),
+        "-p:UseArtifactsOutput=true",
+        f"-p:ArtifactsPath={artifacts_dir}",
+        "--nologo",
+        "-v",
+        "q",
+    ]
+    try:
+        run_cmd(base_cmd, cwd=ROOT, label="dotnet pack")
+    except RuntimeError as exc:
+        if "Unable to load the service index" not in str(exc):
+            raise
+        run_cmd(
+            [*base_cmd, f"-p:RestoreSources={empty_source}"],
+            cwd=ROOT,
+            label="dotnet pack (offline)",
+        )
 
     nupkgs = sorted(p for p in out_dir.glob("*.nupkg") if not p.name.endswith(".snupkg"))
     if len(nupkgs) != 1:

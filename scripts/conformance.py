@@ -187,25 +187,30 @@ def run_csharp(payload: bytes, tmp: Path) -> bytes:
     empty_source = tmp / "csharp-empty-nuget"
     empty_source.mkdir(parents=True, exist_ok=True)
     csproj = ROOT / "csharp" / "tests" / "IsAiAgent.Conformance" / "IsAiAgent.Conformance.csproj"
-    run_cmd(
-        [
-            "dotnet",
-            "build",
-            str(csproj),
-            "-c",
-            "Release",
-            "-o",
-            str(out_dir),
-            "-p:UseArtifactsOutput=true",
-            f"-p:ArtifactsPath={artifacts_dir}",
-            f"-p:RestoreSources={empty_source}",
-            "--nologo",
-            "-v",
-            "q",
-        ],
-        cwd=ROOT,
-        label="csharp build",
-    )
+    base_cmd = [
+        "dotnet",
+        "build",
+        str(csproj),
+        "-c",
+        "Release",
+        "-o",
+        str(out_dir),
+        "-p:UseArtifactsOutput=true",
+        f"-p:ArtifactsPath={artifacts_dir}",
+        "--nologo",
+        "-v",
+        "q",
+    ]
+    try:
+        run_cmd(base_cmd, cwd=ROOT, label="csharp build")
+    except RuntimeError as exc:
+        if "Unable to load the service index" not in str(exc):
+            raise
+        run_cmd(
+            [*base_cmd, f"-p:RestoreSources={empty_source}"],
+            cwd=ROOT,
+            label="csharp build (offline)",
+        )
     return run_cmd(
         ["dotnet", str(out_dir / "IsAiAgent.Conformance.dll")],
         stdin_bytes=payload,
