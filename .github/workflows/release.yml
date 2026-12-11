@@ -26,6 +26,11 @@ on:
         required: false
         default: all
         type: string
+      checkout_ref:
+        description: "Optional git ref to check out (defaults to tag; useful when re-publishing with packaging fixes)"
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -37,6 +42,7 @@ jobs:
     timeout-minutes: 25
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
+      checkout_ref: ${{ steps.meta.outputs.checkout_ref }}
       version: ${{ steps.meta.outputs.version }}
       targets: ${{ steps.meta.outputs.targets }}
     steps:
@@ -45,6 +51,7 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
           RAW_TARGETS: ${{ inputs.publish_targets || 'all' }}
+          RAW_CHECKOUT_REF: ${{ inputs.checkout_ref || '' }}
         run: |
           set -euo pipefail
           if [ -z "$RELEASE_TAG" ]; then
@@ -52,19 +59,21 @@ jobs:
             exit 1
           fi
           VERSION="${RELEASE_TAG#v}"
+          CHECKOUT_REF="${RAW_CHECKOUT_REF:-$RELEASE_TAG}"
           CLEAN_TARGETS="$(printf '%s' "$RAW_TARGETS" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
           if [ -z "$CLEAN_TARGETS" ]; then
             CLEAN_TARGETS="all"
           fi
           {
             echo "tag=${RELEASE_TAG}"
+            echo "checkout_ref=${CHECKOUT_REF}"
             echo "version=${VERSION}"
             echo "targets=,${CLEAN_TARGETS},"
           } >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ steps.meta.outputs.tag }}
+          ref: ${{ steps.meta.outputs.checkout_ref }}
           persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
@@ -222,20 +231,15 @@ jobs:
 
   publish-crates:
     name: Publish to crates.io
-    needs: [verify, binaries, cpp-release-asset]
-    if: >-
-      ${{ always() &&
-          needs.verify.result == 'success' &&
-          (needs.binaries.result == 'success' || needs.binaries.result == 'skipped') &&
-          (needs.cpp-release-asset.result == 'success' || needs.cpp-release-asset.result == 'skipped') &&
-          (needs.verify.outputs.targets == ',all,' || contains(needs.verify.outputs.targets, ',crates,')) }}
+    needs: verify
+    if: ${{ needs.verify.outputs.targets == ',all,' || contains(needs.verify.outputs.targets, ',crates,') }}
     environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.verify.outputs.tag }}
+          ref: ${{ needs.verify.outputs.checkout_ref }}
           persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
@@ -257,13 +261,8 @@ jobs:
 
   publish-npm:
     name: Publish to npm (@sdairs/is-ai-agent)
-    needs: [verify, binaries, cpp-release-asset]
-    if: >-
-      ${{ always() &&
-          needs.verify.result == 'success' &&
-          (needs.binaries.result == 'success' || needs.binaries.result == 'skipped') &&
-          (needs.cpp-release-asset.result == 'success' || needs.cpp-release-asset.result == 'skipped') &&
-          (needs.verify.outputs.targets == ',all,' || contains(needs.verify.outputs.targets, ',npm,')) }}
+    needs: verify
+    if: ${{ needs.verify.outputs.targets == ',all,' || contains(needs.verify.outputs.targets, ',npm,') }}
     environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -273,7 +272,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.verify.outputs.tag }}
+          ref: ${{ needs.verify.outputs.checkout_ref }}
           persist-credentials: false
 
       - uses: actions/setup-node@v4
@@ -314,13 +313,8 @@ jobs:
 
   publish-pypi:
     name: Publish to PyPI (is-ai-agent)
-    needs: [verify, binaries, cpp-release-asset]
-    if: >-
-      ${{ always() &&
-          needs.verify.result == 'success' &&
-          (needs.binaries.result == 'success' || needs.binaries.result == 'skipped') &&
-          (needs.cpp-release-asset.result == 'success' || needs.cpp-release-asset.result == 'skipped') &&
-          (needs.verify.outputs.targets == ',all,' || contains(needs.verify.outputs.targets, ',pypi,')) }}
+    needs: verify
+    if: ${{ needs.verify.outputs.targets == ',all,' || contains(needs.verify.outputs.targets, ',pypi,') }}
     environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -330,7 +324,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.verify.outputs.tag }}
+          ref: ${{ needs.verify.outputs.checkout_ref }}
           persist-credentials: false
 
       - name: Check whether version is already published on PyPI
@@ -373,13 +367,8 @@ jobs:
 
   publish-go:
     name: Warm Go module proxy (proxy.golang.org)
-    needs: [verify, binaries, cpp-release-asset]
-    if: >-
-      ${{ always() &&
-          needs.verify.result == 'success' &&
-          (needs.binaries.result == 'success' || needs.binaries.result == 'skipped') &&
-          (needs.cpp-release-asset.result == 'success' || needs.cpp-release-asset.result == 'skipped') &&
-          (needs.verify.outputs.targets == ',all,' || contains(needs.verify.outputs.targets, ',go,')) }}
+    needs: verify
+    if: ${{ needs.verify.outputs.targets == ',all,' || contains(needs.verify.outputs.targets, ',go,') }}
     environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -395,13 +384,8 @@ jobs:
 
   publish-nuget:
     name: Publish to NuGet (IsAiAgent)
-    needs: [verify, binaries, cpp-release-asset]
-    if: >-
-      ${{ always() &&
-          needs.verify.result == 'success' &&
-          (needs.binaries.result == 'success' || needs.binaries.result == 'skipped') &&
-          (needs.cpp-release-asset.result == 'success' || needs.cpp-release-asset.result == 'skipped') &&
-          (needs.verify.outputs.targets == ',all,' || contains(needs.verify.outputs.targets, ',nuget,')) }}
+    needs: verify
+    if: ${{ needs.verify.outputs.targets == ',all,' || contains(needs.verify.outputs.targets, ',nuget,') }}
     environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -411,7 +395,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.verify.outputs.tag }}
+          ref: ${{ needs.verify.outputs.checkout_ref }}
           persist-credentials: false
 
       - name: Check whether version is already published on NuGet
@@ -464,20 +448,15 @@ jobs:
 
   publish-maven:
     name: Publish to Maven Central (io.github.sdairs:is-ai-agent)
-    needs: [verify, binaries, cpp-release-asset]
-    if: >-
-      ${{ always() &&
-          needs.verify.result == 'success' &&
-          (needs.binaries.result == 'success' || needs.binaries.result == 'skipped') &&
-          (needs.cpp-release-asset.result == 'success' || needs.cpp-release-asset.result == 'skipped') &&
-          (needs.verify.outputs.targets == ',all,' || contains(needs.verify.outputs.targets, ',maven,')) }}
+    needs: verify
+    if: ${{ needs.verify.outputs.targets == ',all,' || contains(needs.verify.outputs.targets, ',maven,') }}
     environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.verify.outputs.tag }}
+          ref: ${{ needs.verify.outputs.checkout_ref }}
           persist-credentials: false
 
       - uses: actions/setup-java@v5
@@ -524,28 +503,16 @@ jobs:
           out_path = sys.argv[1]
           username = escape(os.environ["MAVEN_CENTRAL_USERNAME"])
           password = escape(os.environ["MAVEN_CENTRAL_PASSWORD"])
-          passphrase = escape(os.environ.get("MAVEN_GPG_PASSPHRASE", ""))
 
           xml = f"""<?xml version="1.0" encoding="UTF-8"?>
           <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">
             <servers>
               <server>
-                <id>central</id>
+                <id>sonatype-central</id>
                 <username>{username}</username>
                 <password>{password}</password>
               </server>
             </servers>
-            <profiles>
-              <profile>
-                <id>gpg-sign</id>
-                <activation>
-                  <activeByDefault>true</activeByDefault>
-                </activation>
-                <properties>
-                  <gpg.passphrase>{passphrase}</gpg.passphrase>
-                </properties>
-              </profile>
-            </profiles>
           </settings>
           """
           with open(out_path, "w", encoding="utf-8") as fh:

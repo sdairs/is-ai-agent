@@ -135,7 +135,7 @@ PyPI supports **Pending Trusted Publishers**, so even the very first release req
 
 ### 7. Maven Central (`io.github.sdairs:is-ai-agent`)
 
-`java/pom.xml` is preconfigured with `maven-source-plugin`, `maven-javadoc-plugin`, `maven-gpg-plugin`, and `central-publishing-maven-plugin` (`<publishingServerId>central</publishingServerId>`).
+`java/pom.xml` is preconfigured with `maven-source-plugin`, `maven-javadoc-plugin`, `maven-gpg-plugin`, and `central-publishing-maven-plugin` (`<publishingServerId>sonatype-central</publishingServerId>`).
 
 1. Sign in to [central.sonatype.com](https://central.sonatype.com/) using GitHub and verify the **`io.github.sdairs`** namespace.
 2. Open **Account → Generate User Token** and save the generated credentials in the `release` environment as:
