@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/sdairs/is-ai-agent/spec/rules.schema.json",
+  "title": "is-ai-agent Detection Rules Specification",
+  "description": "Declarative specification of AI coding agent identifiers, environment variable rules, filesystem signals, refinements, near-miss diagnostics, and scrubbing behavior.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "spec_version",
+    "generic",
+    "traceparent_var",
+    "agents",
+    "rules",
+    "file_signals",
+    "refinements",
+    "near_misses",
+    "scrub"
+  ],
+  "properties": {
+    "spec_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "generic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vars", "falsy_values", "truthy_values", "unknown"],
+      "properties": {
+        "vars": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/env_var_name" }
+        },
+        "falsy_values": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "truthy_values": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "unknown": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enum_name", "slug", "name", "doc"],
+          "properties": {
+            "enum_name": { "$ref": "#/$defs/enum_name" },
+            "slug": { "$ref": "#/$defs/slug" },
+            "name": { "type": "string", "minLength": 1 },
+            "doc": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "traceparent_var": {
+      "$ref": "#/$defs/env_var_name"
+    },
+    "agents": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/agent" }
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/rule" }
+    },
+    "file_signals": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/file_signal" }
+    },
+    "refinements": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/refinement" }
+    },
+    "near_misses": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/near_miss" }
+    },
+    "scrub": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["shared_ambient_vars", "conditional_removals"],
+      "properties": {
+        "shared_ambient_vars": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/env_var_name" }
+        },
+        "conditional_removals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["var", "predicate"],
+            "properties": {
+              "var": { "$ref": "#/$defs/env_var_name" },
+              "predicate": { "$ref": "#/$defs/predicate" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "env_var_name": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]*$"
+    },
+    "enum_name": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z0-9]*$"
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "alias": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+([_-][a-z0-9]+)*$"
+    },
+    "predicate": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "var"],
+          "properties": {
+            "op": { "enum": ["nonempty", "nonblank"] },
+            "var": { "$ref": "#/$defs/env_var_name" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "var", "value"],
+          "properties": {
+            "op": { "enum": ["exact", "trimmed_exact", "contains"] },
+            "var": { "$ref": "#/$defs/env_var_name" },
+            "value": { "type": "string" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "predicates"],
+          "properties": {
+            "op": { "const": "all" },
+            "predicates": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/predicate" }
+            }
+          }
+        }
+      ]
+    },
+    "agent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enum_name", "slug", "name", "doc", "aliases", "session_vars"],
+      "properties": {
+        "enum_name": { "$ref": "#/$defs/enum_name" },
+        "slug": { "$ref": "#/$defs/slug" },
+        "name": { "type": "string", "minLength": 1 },
+        "doc": { "type": "string", "minLength": 1 },
+        "aliases": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/alias" }
+        },
+        "session_vars": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/predicate" }
+        }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["agent", "predicate"],
+      "properties": {
+        "agent": { "$ref": "#/$defs/slug" },
+        "predicate": { "$ref": "#/$defs/predicate" },
+        "comment": { "type": "string" }
+      }
+    },
+    "file_signal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "agent"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "agent": { "$ref": "#/$defs/slug" }
+      }
+    },
+    "refinement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "predicate"],
+      "properties": {
+        "from": { "$ref": "#/$defs/slug" },
+        "to": { "$ref": "#/$defs/slug" },
+        "predicate": { "$ref": "#/$defs/predicate" }
+      }
+    },
+    "near_miss": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["when", "unless", "reason"],
+      "properties": {
+        "when": { "$ref": "#/$defs/predicate" },
+        "unless": { "$ref": "#/$defs/predicate" },
+        "reason": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

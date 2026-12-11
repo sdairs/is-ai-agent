@@ -38,11 +38,13 @@ fn main() {
 '''
 
 
-def replay(inventory, source):
+def replay(inventory, source, generated_source=None):
     with tempfile.TemporaryDirectory(prefix="is-ai-agent-audit-") as temp:
         build = Path(temp)
         library = build / "libis_ai_agent.rlib"
         (build / "lib.rs").write_text(source)
+        if generated_source is not None:
+            (build / "generated.rs").write_text(generated_source)
         (build / "audit.rs").write_text(DRIVER)
         subprocess.run([
             "rustc", "--edition=2024", "--crate-name=is_ai_agent", "--crate-type=rlib",
@@ -73,16 +75,32 @@ def replay(inventory, source):
         return results
 
 
+def read_optional_revision_file(revision, rel_path):
+    result = subprocess.run(
+        ["git", "show", f"{revision}:{rel_path}"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    return result.stdout if result.returncode == 0 else None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inventory", type=Path, default=INVENTORY)
     parser.add_argument("--revision", help="Read src/lib.rs from a local Git revision")
     args = parser.parse_args()
-    source = (subprocess.check_output(
-        ["git", "show", f"{args.revision}:src/lib.rs"], cwd=ROOT,
-    ).decode() if args.revision else (ROOT / "src/lib.rs").read_text())
+    if args.revision:
+        source = subprocess.check_output(
+            ["git", "show", f"{args.revision}:src/lib.rs"], cwd=ROOT,
+        ).decode()
+        generated_source = read_optional_revision_file(args.revision, "src/generated.rs")
+    else:
+        source = (ROOT / "src/lib.rs").read_text()
+        gen_path = ROOT / "src/generated.rs"
+        generated_source = gen_path.read_text() if gen_path.exists() else None
     inventory = json.loads(args.inventory.read_text())
-    print(json.dumps(replay(inventory, source), indent=2, sort_keys=True))
+    print(json.dumps(replay(inventory, source, generated_source), indent=2, sort_keys=True))
 
 
 if __name__ == "__main__":

@@ -2,6 +2,17 @@ name: Harness environment collection
 
 on:
   pull_request:
+    paths:
+      - spec/**
+      - src/**
+      - Cargo.toml
+      - Cargo.lock
+      - examples/**
+      - tests/harnesses/**
+      - .github/workflows/harness-tests.yml
+      - scripts/generate.py
+      - scripts/codegen/rust_gen.py
+      - scripts/codegen/spec.py
   push:
     branches: [main]
   workflow_dispatch:
@@ -11,7 +22,7 @@ permissions:
 
 jobs:
   checks:
-    name: Rust and test-runner checks
+    name: Harness lab and evidence verifier checks
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -20,6 +31,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
       - name: Read pinned harness matrix
         id: matrix
         run: |
@@ -33,28 +45,17 @@ jobs:
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write('matrix=' + json.dumps(matrix) + '\n')
           PYTHON
+
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
-          components: rustfmt, clippy
-      - name: Check Rust
-        run: |
-          cargo fmt --check
-          cargo test --locked
-          cargo test --locked --all-features
-          cargo test --locked --no-default-features --lib
-          cargo test --locked --no-default-features --features serde --lib
-          cargo clippy --all-targets -- -D warnings
-          cargo clippy --all-targets --all-features -- -D warnings
-          cargo clippy --no-default-features --lib -- -D warnings
-          cargo clippy --no-default-features --features serde --lib -- -D warnings
-          RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features
-          rustfmt --edition 2024 --check tests/harnesses/probe.rs
+          components: rustfmt
+
+      - name: Check probe formatting
+        run: rustfmt --edition 2024 --check tests/harnesses/probe.rs
+
       - name: Audit detection against captured environments
         run: python3 tests/harnesses/audit_detection.py
-      - name: Verify generated agent docs are up to date
-        run: python3 scripts/sync-agents-doc.py --check
-      - name: Verify published crate contents
-        run: python3 .github/scripts/check-package.py
+
       - name: Check evidence verifiers and gateway
         env:
           PYTHONDONTWRITEBYTECODE: '1'
@@ -63,24 +64,6 @@ jobs:
           node --check tests/harnesses/entrypoint.mjs
           node --check tests/harnesses/discover.mjs
           python3 -m unittest discover -s tests/harnesses -p 'test_*.py'
-
-  msrv:
-    name: MSRV (Rust 1.85)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with:
-          toolchain: '1.85.0'
-      - name: Verify MSRV builds (std, no_std, and serde)
-        run: |
-          cargo check --locked --all-targets
-          cargo check --locked --all-targets --all-features
-          cargo check --locked --no-default-features --lib
-          cargo check --locked --no-default-features --features serde --lib
 
   harness:
     needs: checks
@@ -94,9 +77,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
       - name: Run real CLI against scripted provider
         # No secrets, private configuration, provider login, or live inference.
         run: python3 tests/harnesses/run.py --harness '${{ matrix.harness }}' --version '${{ matrix.version }}' --discover
+
       - name: Upload validated evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

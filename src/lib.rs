@@ -55,6 +55,15 @@ use std::path::Path;
 #[cfg(feature = "std")]
 use std::process::Command;
 
+mod generated;
+
+pub use generated::AgentId;
+use generated::{
+    DETECTION_ENV_VARS, FALSY_VALUES, FILE_SIGNALS, GENERIC_VARS, NEAR_MISSES, REFINEMENTS, RULES,
+    SCRUB_CONDITIONAL_REMOVALS, SHARED_AMBIENT_VARS, TRACEPARENT_VAR, TRUTHY_VALUES,
+    classify_agent_value,
+};
+
 /// A detected AI agent and the signal that revealed it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -166,9 +175,10 @@ fn is_lower_hex(value: &str, expected_len: usize) -> bool {
             .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-// Predicate primitives used by both `RULES` and per-agent `session_vars`.
+// Predicate primitives used by generated `RULES`, `REFINEMENTS`, `NEAR_MISSES`,
+// `SCRUB_CONDITIONAL_REMOVALS`, and per-agent `session_rules`.
 #[derive(Clone, Copy)]
-enum EnvPredicate {
+pub(crate) enum EnvPredicate {
     Nonempty(&'static str),
     Nonblank(&'static str),
     Exact(&'static str, &'static str),
@@ -210,696 +220,6 @@ impl EnvPredicate {
     {
         self.read(env).is_some()
     }
-
-    fn collect_var_names(self, out: &mut Vec<&'static str>) {
-        match self {
-            Self::Nonempty(name)
-            | Self::Nonblank(name)
-            | Self::Exact(name, _)
-            | Self::TrimmedExact(name, _)
-            | Self::Contains(name, _) => {
-                if !out.contains(&name) {
-                    out.push(name);
-                }
-            }
-            Self::All(preds) => {
-                for pred in preds {
-                    pred.collect_var_names(out);
-                }
-            }
-        }
-    }
-}
-
-use EnvPredicate::{All, Contains, Exact, Nonblank, Nonempty, TrimmedExact};
-
-/// Single source of truth for every known [`AgentId`]: variant, canonical slug,
-/// display name, accepted generic aliases, and session-ID env var rules.
-macro_rules! define_agents {
-    (
-        $(
-            $(#[$meta:meta])*
-            $variant:ident => {
-                slug: $slug:literal,
-                name: $name:literal,
-                aliases: [$($alias:literal),* $(,)?],
-                session_vars: [$($session:expr),* $(,)?],
-            }
-        ),* $(,)?
-    ) => {
-        /// Canonical identifier for a known agent, or [`AgentId::Unknown`] when an
-        /// agent is present but its specific identity can't be determined (e.g.
-        /// `AGENT=1` or an unrecognized `AI_AGENT` name).
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-        #[non_exhaustive]
-        pub enum AgentId {
-            $(
-                $(#[$meta])*
-                $variant,
-            )*
-            /// An agent signal was detected, but its specific identity is not known.
-            Unknown,
-        }
-
-        impl AgentId {
-            /// All known [`AgentId`] variants, excluding [`AgentId::Unknown`].
-            pub const ALL: &'static [AgentId] = &[$(AgentId::$variant),*];
-
-            /// Returns all known [`AgentId`] variants, excluding [`AgentId::Unknown`].
-            pub const fn all() -> &'static [AgentId] {
-                Self::ALL
-            }
-
-            /// A stable, URL-safe lowercase slug for this agent.
-            ///
-            /// These slugs round-trip through the `AI_AGENT` and `AGENT` env var
-            /// conventions: setting `AGENT=<slug>` classifies back to the same
-            /// [`AgentId`].
-            pub const fn as_str(&self) -> &'static str {
-                match self {
-                    $(AgentId::$variant => $slug,)*
-                    AgentId::Unknown => "unknown",
-                }
-            }
-
-            /// Human-readable display name for this agent (e.g. `"Claude Code"`).
-            pub const fn name(&self) -> &'static str {
-                match self {
-                    $(AgentId::$variant => $name,)*
-                    AgentId::Unknown => "AI agent",
-                }
-            }
-
-            /// All generic `AI_AGENT` / `AGENT` names accepted for this agent,
-            /// starting with its canonical slug.
-            pub const fn aliases(&self) -> &'static [&'static str] {
-                match self {
-                    $(AgentId::$variant => &[$slug $(, $alias)*],)*
-                    AgentId::Unknown => &[],
-                }
-            }
-
-            /// Returns `true` if this identifies a specific known agent (i.e. not
-            /// [`AgentId::Unknown`]).
-            pub const fn is_known(&self) -> bool {
-                !matches!(self, AgentId::Unknown)
-            }
-
-            /// Returns `true` if this agent has at least one supported
-            /// subprocess `session_id` env var rule.
-            pub const fn has_session_id_support(&self) -> bool {
-                !self.session_rules().is_empty()
-            }
-
-            /// Classifies a generic `AI_AGENT` / `AGENT`-style value (including
-            /// `@version` and `_<digit>...` suffixes), returning `Some(id)` when it
-            /// names a known agent and `None` otherwise.
-            pub fn from_generic_env(value: &str) -> Option<AgentId> {
-                let id = classify_generic_value(value);
-                id.is_known().then_some(id)
-            }
-
-            const fn session_rules(self) -> &'static [EnvPredicate] {
-                match self {
-                    $(AgentId::$variant => &[$($session),*],)*
-                    AgentId::Unknown => &[],
-                }
-            }
-        }
-
-        fn classify_agent_value(value: &str) -> AgentId {
-            match value.trim().to_ascii_lowercase().as_str() {
-                $(
-                    $slug $(| $alias)* => AgentId::$variant,
-                )*
-                _ => AgentId::Unknown,
-            }
-        }
-    };
-}
-
-define_agents! {
-    /// Anthropic's Claude Code CLI.
-    ClaudeCode => {
-        slug: "claude-code",
-        name: "Claude Code",
-        aliases: ["claude", "claudecode"],
-        session_vars: [Nonempty("CLAUDE_CODE_SESSION_ID")],
-    },
-    /// Cursor IDE or CLI agent surface.
-    Cursor => {
-        slug: "cursor",
-        name: "Cursor",
-        aliases: [],
-        session_vars: [Nonblank("CURSOR_CONVERSATION_ID"), Nonempty("CURSOR_TRACE_ID")],
-    },
-    /// Cursor CLI agent execution context.
-    CursorCli => {
-        slug: "cursor-cli",
-        name: "Cursor CLI",
-        aliases: [],
-        session_vars: [Nonblank("CURSOR_CONVERSATION_ID"), Nonempty("CURSOR_TRACE_ID")],
-    },
-    /// Google's Gemini CLI.
-    GeminiCli => {
-        slug: "gemini-cli",
-        name: "Gemini CLI",
-        aliases: ["gemini"],
-        session_vars: [],
-    },
-    /// OpenAI Codex CLI.
-    Codex => {
-        slug: "codex",
-        name: "OpenAI Codex",
-        aliases: [],
-        session_vars: [Nonempty("CODEX_THREAD_ID")],
-    },
-    /// Augment Code agent.
-    Augment => {
-        slug: "augment",
-        name: "Augment",
-        aliases: ["augment-cli"],
-        session_vars: [],
-    },
-    /// Cline coding agent.
-    Cline => {
-        slug: "cline",
-        name: "Cline",
-        aliases: [],
-        session_vars: [Nonempty("CLINE_TASK_ID")],
-    },
-    /// OpenCode CLI / TUI.
-    OpenCode => {
-        slug: "opencode",
-        name: "OpenCode",
-        aliases: [],
-        session_vars: [Nonblank("OPENCODE_SESSION_ID")],
-    },
-    /// ByteDance TRAE AI.
-    Trae => {
-        slug: "trae",
-        name: "TRAE AI",
-        aliases: [],
-        session_vars: [],
-    },
-    /// Goose coding agent.
-    Goose => {
-        slug: "goose",
-        name: "Goose",
-        aliases: [],
-        session_vars: [Nonblank("AGENT_SESSION_ID")],
-    },
-    /// Sourcegraph Amp.
-    Amp => {
-        slug: "amp",
-        name: "Amp",
-        aliases: [],
-        session_vars: [Nonempty("AMP_CURRENT_THREAD_ID"), Nonempty("AGENT_THREAD_ID")],
-    },
-    /// Cognition Devin.
-    Devin => {
-        slug: "devin",
-        name: "Devin",
-        aliases: [],
-        session_vars: [],
-    },
-    /// Replit Agent.
-    Replit => {
-        slug: "replit",
-        name: "Replit",
-        aliases: [],
-        session_vars: [],
-    },
-    /// Google Antigravity.
-    Antigravity => {
-        slug: "antigravity",
-        name: "Antigravity",
-        aliases: [],
-        session_vars: [Nonblank("ANTIGRAVITY_TRAJECTORY_ID")],
-    },
-    /// GitHub Copilot (VS Code, CLI, App, Cloud).
-    GitHubCopilot => {
-        slug: "github-copilot",
-        name: "GitHub Copilot",
-        aliases: [
-            "github-copilot-cli",
-            "github_copilot_vscode_agent",
-            "github_copilot_app_agent",
-            "github_copilot_cloud_agent",
-        ],
-        session_vars: [
-            Nonempty("COPILOT_AGENT_SESSION_ID"),
-            Nonempty("COPILOT_AGENT_JOB_ID"),
-        ],
-    },
-    /// Charm Crush CLI.
-    Crush => {
-        slug: "crush",
-        name: "Crush",
-        aliases: [],
-        session_vars: [Nonblank("CRUSH_SESSION_ID")],
-    },
-    /// Alibaba Qwen Code CLI (Gemini CLI fork).
-    QwenCode => {
-        slug: "qwen-code",
-        name: "Qwen Code",
-        aliases: ["qwen", "qwencode"],
-        session_vars: [Nonempty("QWEN_CODE_SESSION_ID")],
-    },
-    /// iFlow CLI.
-    IflowCli => {
-        slug: "iflow-cli",
-        name: "iFlow CLI",
-        aliases: ["iflow"],
-        session_vars: [],
-    },
-    /// Amazon Q Developer CLI.
-    AmazonQCli => {
-        slug: "amazon-q-cli",
-        name: "Amazon Q Developer CLI",
-        aliases: ["amazonq", "amazon-q"],
-        session_vars: [],
-    },
-    /// Roo Code.
-    RooCode => {
-        slug: "roo-code",
-        name: "Roo Code",
-        aliases: ["roo", "roocode"],
-        session_vars: [Nonempty("ROO_CODE_TASK_ID")],
-    },
-    /// Claude Code driven by Anthropic's Cowork desktop app.
-    Cowork => {
-        slug: "cowork",
-        name: "Claude Cowork",
-        aliases: [],
-        session_vars: [Nonempty("CLAUDE_CODE_SESSION_ID")],
-    },
-    /// Tencent CodeBuddy, a Claude Code derivative.
-    CodeBuddy => {
-        slug: "codebuddy",
-        name: "CodeBuddy",
-        aliases: [],
-        session_vars: [Nonempty("CODEBUDDY_SESSION_ID"), Nonempty("CLAUDE_SESSION_ID")],
-    },
-    /// Legacy Grok CLI identity, available through explicit generic aliases.
-    GrokCli => {
-        slug: "grok-cli",
-        name: "Grok CLI",
-        aliases: ["grok"],
-        session_vars: [],
-    },
-    /// xAI's official Grok Build.
-    GrokBuild => {
-        slug: "grok-build",
-        name: "Grok Build",
-        aliases: [],
-        session_vars: [Nonblank("GROK_SESSION_ID")],
-    },
-    /// DeepSeek Harness (`dsh`).
-    DeepSeekHarness => {
-        slug: "deepseek-harness",
-        name: "DeepSeek Harness",
-        aliases: ["dsh"],
-        session_vars: [Nonblank("DSH_SESSION_ID")],
-    },
-    /// Nous Research Hermes Agent.
-    Hermes => {
-        slug: "hermes-agent",
-        name: "Hermes Agent",
-        aliases: ["hermes"],
-        session_vars: [Nonblank("HERMES_SESSION_ID")],
-    },
-    /// OpenClaw.
-    OpenClaw => {
-        slug: "openclaw",
-        name: "OpenClaw",
-        aliases: [],
-        session_vars: [],
-    },
-    /// Kilo Code CLI (OpenCode fork).
-    KiloCode => {
-        slug: "kilo-code",
-        name: "Kilo Code",
-        aliases: ["kilo", "kilocode"],
-        session_vars: [],
-    },
-    /// JetBrains Junie.
-    Junie => {
-        slug: "junie",
-        name: "Junie",
-        aliases: [],
-        session_vars: [],
-    },
-    /// VTCode CLI.
-    VTCode => {
-        slug: "vtcode",
-        name: "VTCode",
-        aliases: [],
-        session_vars: [],
-    },
-    /// Warp's agent mode (internally "Oz").
-    Warp => {
-        slug: "warp",
-        name: "Warp",
-        aliases: ["oz"],
-        session_vars: [Nonempty("OZ_RUN_ID")],
-    },
-    /// Pi coding agent.
-    Pi => {
-        slug: "pi",
-        name: "Pi",
-        aliases: [],
-        session_vars: [Nonblank("PI_SESSION_ID")],
-    },
-    /// AWS Kiro IDE / CLI.
-    Kiro => {
-        slug: "kiro",
-        name: "Kiro",
-        aliases: ["kiro-cli"],
-        session_vars: [Nonblank("KIRO_SESSION_ID")],
-    },
-    /// Firebender coding agent.
-    Firebender => {
-        slug: "firebender",
-        name: "Firebender",
-        aliases: [],
-        session_vars: [],
-    },
-    /// OpenHands coding agent.
-    OpenHands => {
-        slug: "openhands",
-        name: "OpenHands",
-        aliases: [],
-        session_vars: [],
-    },
-    /// Volcengine veCLI, a Gemini CLI fork.
-    VeCli => {
-        slug: "vecli",
-        name: "veCLI",
-        aliases: [],
-        session_vars: [],
-    },
-    /// Vercel v0.
-    V0 => {
-        slug: "v0",
-        name: "v0",
-        aliases: [],
-        session_vars: [],
-    },
-    /// Vercel Labs `fx` coding agent CLI.
-    Fx => {
-        slug: "fx",
-        name: "fx",
-        aliases: ["vercel-fx"],
-        session_vars: [Nonblank("FX_SESSION_ID")],
-    },
-    /// Moonshot AI Kimi Code CLI.
-    KimiCode => {
-        slug: "kimi-code",
-        name: "Kimi Code",
-        aliases: ["kimi", "kimi-cli"],
-        session_vars: [Nonblank("KIMI_CODE_SESSION_ID")],
-    },
-    /// Mistral AI Vibe CLI.
-    MistralVibe => {
-        slug: "mistral-vibe",
-        name: "Mistral Vibe",
-        aliases: ["vibe"],
-        session_vars: [],
-    },
-    /// Letta Code CLI.
-    LettaCode => {
-        slug: "letta-code",
-        name: "Letta Code",
-        aliases: ["letta"],
-        session_vars: [Nonblank("LETTA_CONVERSATION_ID")],
-    },
-    /// Autohand Code CLI.
-    Autohand => {
-        slug: "autohand",
-        name: "Autohand Code",
-        aliases: ["autohand-code"],
-        session_vars: [],
-    },
-    /// Xiaomi MiMo Code (OpenCode fork).
-    MimoCode => {
-        slug: "mimo-code",
-        name: "MiMo Code",
-        aliases: ["mimocode", "mimo"],
-        session_vars: [],
-    },
-    /// Alibaba Qoder CLI.
-    QoderCli => {
-        slug: "qoder-cli",
-        name: "Qoder CLI",
-        aliases: ["qoder", "qodercli", "qoder-cn-cli", "qoder_cn_cli"],
-        session_vars: [Nonblank("QODER_SESSION_ID"), Nonblank("QODERCN_SESSION_ID")],
-    },
-    /// MiniMax Code (Mavis).
-    MiniMaxCode => {
-        slug: "minimax-code",
-        name: "MiniMax Code",
-        aliases: ["minimax", "mcode", "mavis"],
-        session_vars: [],
-    },
-    /// Meta Muse Code CLI (distinct from personal agent Meta Muse).
-    MuseCode => {
-        slug: "muse-code",
-        name: "Muse Code",
-        aliases: ["musecode"],
-        session_vars: [],
-    },
-    /// Z.AI ZCode.
-    ZCode => {
-        slug: "zcode",
-        name: "ZCode",
-        aliases: ["z-code"],
-        session_vars: [Nonblank("ZCODE_SESSION_ID")],
-    },
-    /// Factory Droid CLI.
-    Droid => {
-        slug: "droid",
-        name: "Factory Droid",
-        aliases: ["factory-droid", "factory"],
-        session_vars: [],
-    },
-    /// Oh My Pi (`omp`, Pi fork).
-    OhMyPi => {
-        slug: "oh-my-pi",
-        name: "Oh My Pi",
-        aliases: ["omp"],
-        session_vars: [Nonblank("PI_SESSION_ID")],
-    },
-    /// Aider coding assistant.
-    Aider => {
-        slug: "aider",
-        name: "Aider",
-        aliases: [],
-        session_vars: [],
-    },
-    /// Zed editor agent mode.
-    Zed => {
-        slug: "zed",
-        name: "Zed",
-        aliases: ["zed-agent"],
-        session_vars: [],
-    },
-    /// CodeWhale coding agent.
-    CodeWhale => {
-        slug: "codewhale",
-        name: "CodeWhale",
-        aliases: [],
-        session_vars: [Nonblank("CODEWHALE_AGENT_THREAD_ID")],
-    },
-    /// SandBase Harness.
-    SandBaseHarness => {
-        slug: "sandbase-harness",
-        name: "SandBase Harness",
-        aliases: ["sandbase"],
-        session_vars: [],
-    },
-    /// Claw Code CLI (declaration-only via `AI_AGENT` / `AGENT`).
-    ClawCode => {
-        slug: "claw-code",
-        name: "Claw Code",
-        aliases: ["claw"],
-        session_vars: [],
-    },
-    /// Reasonix CLI (declaration-only via `AI_AGENT` / `AGENT`).
-    Reasonix => {
-        slug: "reasonix",
-        name: "Reasonix",
-        aliases: ["deepseek-reasonix"],
-        session_vars: [],
-    },
-    /// LangChain Deep Agents Code (declaration-only via `AI_AGENT` / `AGENT`).
-    DeepAgents => {
-        slug: "deepagents",
-        name: "Deep Agents",
-        aliases: ["deep-agents", "deep-agents-code"],
-        session_vars: [],
-    },
-    /// Prime Intellect Prime Agent (declaration-only via `AI_AGENT` / `AGENT`).
-    PrimeAgent => {
-        slug: "prime-agent",
-        name: "Prime Agent",
-        aliases: [],
-        session_vars: [],
-    },
-    /// jcode CLI (declaration-only via `AI_AGENT` / `AGENT`).
-    Jcode => {
-        slug: "jcode",
-        name: "jcode",
-        aliases: [],
-        session_vars: [],
-    },
-    /// Codebuff / Freebuff CLI (declaration-only via `AI_AGENT` / `AGENT`).
-    Codebuff => {
-        slug: "codebuff",
-        name: "Codebuff",
-        aliases: ["freebuff"],
-        session_vars: [],
-    },
-    /// PipeNetwork `hi` CLI (declaration-only via `AI_AGENT` / `AGENT`).
-    Hi => {
-        slug: "hi",
-        name: "hi",
-        aliases: [],
-        session_vars: [],
-    },
-    /// HKUDS nanobot (declaration-only via `AI_AGENT` / `AGENT`).
-    Nanobot => {
-        slug: "nanobot",
-        name: "nanobot",
-        aliases: [],
-        session_vars: [],
-    },
-    /// ZeroClaw (declaration-only via `AI_AGENT` / `AGENT`).
-    ZeroClaw => {
-        slug: "zeroclaw",
-        name: "ZeroClaw",
-        aliases: ["zero-claw"],
-        session_vars: [],
-    },
-    /// NanoClaw (declaration-only via `AI_AGENT` / `AGENT`).
-    NanoClaw => {
-        slug: "nanoclaw",
-        name: "NanoClaw",
-        aliases: ["nano-claw"],
-        session_vars: [],
-    },
-    /// PicoClaw (declaration-only via `AI_AGENT` / `AGENT`).
-    PicoClaw => {
-        slug: "picoclaw",
-        name: "PicoClaw",
-        aliases: ["pico-claw"],
-        session_vars: [],
-    },
-    /// IronClaw (declaration-only via `AI_AGENT` / `AGENT`).
-    IronClaw => {
-        slug: "ironclaw",
-        name: "IronClaw",
-        aliases: ["iron-claw"],
-        session_vars: [],
-    },
-    /// xAI Grok Bot (distinct from Grok Build and legacy Grok CLI).
-    GrokBot => {
-        slug: "grok-bot",
-        name: "Grok Bot",
-        aliases: ["grokbot"],
-        session_vars: [Nonblank("CURSOR_CONVERSATION_ID")],
-    },
-    /// Alibaba QwenWork.
-    QwenWork => {
-        slug: "qwenwork",
-        name: "QwenWork",
-        aliases: ["qwen-work"],
-        session_vars: [],
-    },
-    /// Tencent WorkBuddy.
-    WorkBuddy => {
-        slug: "workbuddy",
-        name: "WorkBuddy",
-        aliases: ["work-buddy"],
-        session_vars: [],
-    },
-    /// Meta personal agent Muse (codename Hatch; distinct from Muse Code).
-    Muse => {
-        slug: "muse",
-        name: "Muse",
-        aliases: ["muse-agent"],
-        session_vars: [Nonblank("JARVIS_SESSION_ID")],
-    },
-    /// Manus desktop / personal agent Cue.
-    Cue => {
-        slug: "cue",
-        name: "Cue",
-        aliases: [],
-        session_vars: [],
-    },
-    /// Manus agent harness.
-    Manus => {
-        slug: "manus",
-        name: "Manus",
-        aliases: [],
-        session_vars: [],
-    },
-    /// ByteDance Doubao Work.
-    DoubaoWork => {
-        slug: "doubao-work",
-        name: "Doubao Work",
-        aliases: ["doubaowork"],
-        session_vars: [],
-    },
-    /// Apodex Frontier Agent.
-    FrontierAgent => {
-        slug: "frontier-agent",
-        name: "Frontier Agent",
-        aliases: ["apodex"],
-        session_vars: [Nonblank("APODEX_SESSION_ID")],
-    },
-    /// Instinct cloud agent harness.
-    Instinct => {
-        slug: "instinct",
-        name: "Instinct",
-        aliases: [],
-        session_vars: [],
-    },
-    /// Today task-command sandbox harness.
-    Today => {
-        slug: "today",
-        name: "Today",
-        aliases: [],
-        session_vars: [],
-    },
-    /// Google Tasks in Gemini desktop app.
-    GeminiTasks => {
-        slug: "gemini-tasks",
-        name: "Tasks in Gemini",
-        aliases: ["gemini-spark"],
-        session_vars: [],
-    },
-    /// Google Jules cloud coding VM.
-    Jules => {
-        slug: "jules",
-        name: "Jules",
-        aliases: ["google-jules"],
-        session_vars: [],
-    },
-    /// Windsurf Cascade terminal.
-    Windsurf => {
-        slug: "windsurf",
-        name: "Windsurf",
-        aliases: ["cascade"],
-        session_vars: [],
-    },
-    /// AstrBot CLI.
-    AstrBot => {
-        slug: "astrbot",
-        name: "AstrBot",
-        aliases: [],
-        session_vars: [],
-    },
 }
 
 impl fmt::Display for AgentId {
@@ -1040,254 +360,6 @@ pub struct DetectionReport {
     /// `AGENT=false`, unknown legacy `AGENT`, or incomplete compound rules).
     pub ignored: Vec<IgnoredSignal>,
 }
-
-/// Unified, priority-ordered declarative environment rules.
-///
-/// Ordering disambiguates compatibility shims, forks, and outer sandboxes:
-/// - Grok Bot precedes all Cursor / Cursor CLI rules.
-/// - WorkBuddy precedes CodeBuddy; Amp, WorkBuddy, CodeBuddy, Qoder CLI,
-///   ZCode, Factory Droid, and Muse Code precede Claude Code.
-/// - QwenWork precedes Qoder CLI and Qwen Code.
-/// - Cursor CLI markers precede generic `CURSOR_AGENT`; legacy pre-v3.7
-///   `CURSOR_TRACE_ID` + `PAGER` sits after explicit modern CLI markers.
-/// - Qwen Code and veCLI precede Gemini CLI.
-/// - MiniMax Code and Oh My Pi precede Pi.
-/// - MiniMax Code, Kilo Code, and MiMo Code precede OpenCode.
-/// - Explicit `KIRO_AGENT_PATH` precedes Kiro's un-namespaced FIFO fallback.
-/// - Cue precedes Manus.
-/// - Outer sandbox/VM/terminal fallbacks (Devin env markers, Instinct, Today,
-///   Tasks in Gemini, Jules, Zed) run at the very end so nested CLIs win.
-const RULES: &[(EnvPredicate, AgentId)] = &[
-    // Grok Bot sets CURSOR_AGENT=1 in both local and cloud shells, so all of
-    // its signals precede any Cursor / Cursor CLI rule.
-    (Nonblank("SAND_AGENT"), AgentId::GrokBot),
-    (Nonblank("SAND_BOX_BOOT_ID"), AgentId::GrokBot),
-    (Nonblank("SAND_BOX_STORE_ID"), AgentId::GrokBot),
-    (
-        All(&[
-            Nonblank("SAND_MANIFEST_V2"),
-            Nonblank("CURSOR_AGENT"),
-            Nonblank("SAND_SUPERVISOR_ENABLED"),
-        ]),
-        AgentId::GrokBot,
-    ),
-    // Amp sets CLAUDECODE=1 for compatibility, so its own marker precedes Claude Code.
-    (Nonempty("AMP_CURRENT_THREAD_ID"), AgentId::Amp),
-    // WorkBuddy embeds CodeBuddy Lite (which mirrors CLAUDE_* vars), so it
-    // precedes both CodeBuddy and Claude Code.
-    (Nonblank("WORKBUDDY_APPLICATION_NAME"), AgentId::WorkBuddy),
-    (Nonblank("WORKBUDDY_APP_NAME"), AgentId::WorkBuddy),
-    // CodeBuddy is a Claude Code derivative that mirrors CLAUDE_* vars.
-    (Nonempty("CODEBUDDY"), AgentId::CodeBuddy),
-    (Nonempty("CODEBUDDY_SESSION_ID"), AgentId::CodeBuddy),
-    (Nonempty("CODEBUDDY_PROJECT_DIR"), AgentId::CodeBuddy),
-    // QwenWork builds on the Qoder Agent SDK (and can carry Qoder/Qwen vars),
-    // so it precedes both Qoder CLI and Qwen Code.
-    (
-        Nonblank("QODER_WORK_INTEGRATION_PRODUCT"),
-        AgentId::QwenWork,
-    ),
-    (Nonblank("QODERWORK_EXECUTION_ENV"), AgentId::QwenWork),
-    // Qoder CLI injects CLAUDECODE=1, so it precedes Claude Code.
-    (Nonblank("QODER_CLI"), AgentId::QoderCli),
-    (Nonblank("QODERCN_CLI"), AgentId::QoderCli),
-    (Nonblank("QODER_AGENT"), AgentId::QoderCli),
-    (Nonblank("QODER_PROJECT_DIR"), AgentId::QoderCli),
-    (Nonblank("QODER_PLUGIN_ROOT"), AgentId::QoderCli),
-    (Nonblank("QODER_PLUGIN_DATA"), AgentId::QoderCli),
-    // ZCode's bash tool dual-writes CLAUDE_CODE_SESSION_ID, so it precedes Claude Code.
-    (Nonblank("ZCODE_SESSION_ID"), AgentId::ZCode),
-    (Nonblank("ZCODE_PROJECT_DIR"), AgentId::ZCode),
-    (Nonblank("ZCODE_RUNTIME_ENV"), AgentId::ZCode),
-    (Nonblank("ZCODE_APP_VERSION"), AgentId::ZCode),
-    // Factory Droid mirrors CLAUDE_* hook vars, so it precedes Claude Code.
-    (Nonblank("DROID_CLI"), AgentId::Droid),
-    (Nonblank("FACTORY_PROJECT_DIR"), AgentId::Droid),
-    (Nonblank("DROID_PROJECT_DIR"), AgentId::Droid),
-    (Nonblank("DROID_PLUGIN_ROOT"), AgentId::Droid),
-    (Nonblank("DROID_PLUGIN_DATA"), AgentId::Droid),
-    // Meta Muse Code (coding CLI, distinct from personal agent Meta Muse).
-    (Nonblank("MUSE_RELEASE_INFO"), AgentId::MuseCode),
-    (Nonempty("CLAUDE_CODE_IS_COWORK"), AgentId::Cowork),
-    (Exact("CLAUDE_CODE_CHILD_SESSION", "1"), AgentId::ClaudeCode),
-    (Nonempty("CLAUDECODE"), AgentId::ClaudeCode),
-    (Nonempty("CLAUDE_CODE_ENTRYPOINT"), AgentId::ClaudeCode),
-    (Nonempty("CLAUDE_CODE_SESSION_ID"), AgentId::ClaudeCode),
-    (Nonempty("CLAUDE_CODE_EXECPATH"), AgentId::ClaudeCode),
-    // Cursor CLI signals outrank generic CURSOR_AGENT, which is set by both
-    // the CLI and the IDE's agent terminals.
-    (
-        TrimmedExact("CURSOR_EXTENSION_HOST_ROLE", "agent-exec"),
-        AgentId::CursorCli,
-    ),
-    (Nonempty("CURSOR_SANDBOX"), AgentId::CursorCli),
-    (Nonempty("CURSOR_AGENT"), AgentId::Cursor),
-    // Qwen Code and veCLI are Gemini CLI forks (both inherit GEMINI_CLI=1).
-    (Nonempty("QWEN_CODE"), AgentId::QwenCode),
-    (Nonempty("VECLI_SANDBOX"), AgentId::VeCli),
-    (Nonempty("VECLI_DIR"), AgentId::VeCli),
-    (Nonempty("GEMINI_CLI"), AgentId::GeminiCli),
-    (Nonempty("CODEX_THREAD_ID"), AgentId::Codex),
-    (Nonempty("CODEX_SANDBOX"), AgentId::Codex),
-    (Nonempty("CODEX_SANDBOX_NETWORK_DISABLED"), AgentId::Codex),
-    (Nonempty("CODEX_CI"), AgentId::Codex),
-    (Nonblank("CODEX_SESSION_ID"), AgentId::Codex),
-    (Nonempty("ANTIGRAVITY_AGENT"), AgentId::Antigravity),
-    (Nonempty("ANTIGRAVITY_PROJECT_ID"), AgentId::Antigravity),
-    (Nonblank("ANTIGRAVITY_CLI_ALIAS"), AgentId::Antigravity),
-    (Nonempty("AUGMENT_AGENT"), AgentId::Augment),
-    (Nonempty("CLINE_ACTIVE"), AgentId::Cline),
-    (Nonempty("CLINE_TASK_ID"), AgentId::Cline),
-    // Roo Code sets no dedicated marker in its own source; these are signals
-    // observed in third-party detectors and CLI runtimes.
-    (Nonempty("ROO_CODE_TASK_ID"), AgentId::RooCode),
-    (Nonblank("ROO_ACTIVE"), AgentId::RooCode),
-    (Nonblank("ROO_CLI_RUNTIME"), AgentId::RooCode),
-    (Nonempty("CRUSH"), AgentId::Crush),
-    (Nonempty("IFLOW_CLI"), AgentId::IflowCli),
-    (Nonblank("GROK_SESSION_ID"), AgentId::GrokBuild),
-    (Nonempty("OZ_RUN_ID"), AgentId::Warp),
-    // MiniMax Code vendors pi-mono and previously embedded OpenCode.
-    (
-        Nonblank("MAVIS_SESSION_TRANSFER_CLIENT"),
-        AgentId::MiniMaxCode,
-    ),
-    // Oh My Pi is a Pi fork that exports PI_SESSION_ID.
-    (Nonblank("OMP_BASH_SESSION"), AgentId::OhMyPi),
-    (Nonblank("PI_TOOL_CALL_ID"), AgentId::OhMyPi),
-    (Nonempty("PI_CODING_AGENT"), AgentId::Pi),
-    (Nonblank("PI_SESSION_ID"), AgentId::Pi),
-    // Explicit KIRO_AGENT_PATH precedes Kiro's un-namespaced FIFO pair fallback.
-    (Nonempty("KIRO_AGENT_PATH"), AgentId::Kiro),
-    (
-        All(&[Nonempty("AGENT_CONTEXT_OUT"), Nonempty("AGENT_DISPLAY_OUT")]),
-        AgentId::Kiro,
-    ),
-    (Nonempty("FIREBENDER_TERMINAL"), AgentId::Firebender),
-    // Amazon Q Developer CLI appends itself to AWS_EXECUTION_ENV.
-    (
-        Contains("AWS_EXECUTION_ENV", "AmazonQ-For-CLI"),
-        AgentId::AmazonQCli,
-    ),
-    // OpenHands wraps terminal prompts in JSON metadata markers.
-    (Contains("PS1", "###PS1JSON###"), AgentId::OpenHands),
-    (
-        Contains("PROMPT_COMMAND", "###PS1JSON###"),
-        AgentId::OpenHands,
-    ),
-    // Kilo and MiMo Code are OpenCode forks, so their markers win.
-    (Exact("KILO", "1"), AgentId::KiloCode),
-    (Exact("MIMOCODE", "1"), AgentId::MimoCode),
-    (Nonblank("MIMOCODE_PID"), AgentId::MimoCode),
-    // OpenCode's env markers may fail to propagate to spawned shells (it is
-    // Bun-compiled, and Bun doesn't forward runtime process.env mutations),
-    // hence the wide net. OpenCode v2 also sets OPENCODE_SESSION_ID.
-    (Nonempty("OPENCODE"), AgentId::OpenCode),
-    (Nonblank("OPENCODE_SESSION_ID"), AgentId::OpenCode),
-    (Nonempty("OPENCODE_PID"), AgentId::OpenCode),
-    (Nonempty("OPENCODE_BIN_PATH"), AgentId::OpenCode),
-    (Nonempty("OPENCODE_SERVER"), AgentId::OpenCode),
-    (Nonempty("OPENCODE_APP_INFO"), AgentId::OpenCode),
-    (Nonempty("OPENCODE_MODES"), AgentId::OpenCode),
-    // No longer set in plain CLI/TUI use (only acp/desktop embeddings).
-    (Nonempty("OPENCODE_CLIENT"), AgentId::OpenCode),
-    (Nonempty("TRAE_AI_SHELL_ID"), AgentId::Trae),
-    (Nonempty("GOOSE_TERMINAL"), AgentId::Goose),
-    (Nonempty("COPILOT_AGENT_SESSION_ID"), AgentId::GitHubCopilot),
-    // VS Code Copilot agent-mode terminals (kept alongside AI_AGENT).
-    (Nonempty("COPILOT_AGENT"), AgentId::GitHubCopilot),
-    // Copilot CLI and the Actions-based cloud coding agent.
-    (Nonempty("COPILOT_CLI"), AgentId::GitHubCopilot),
-    (Nonempty("COPILOT_AGENT_JOB_ID"), AgentId::GitHubCopilot),
-    (Exact("DSH_SHELL", "1"), AgentId::DeepSeekHarness),
-    // The session ID fallback supports older Hermes versions.
-    (Exact("HERMES_AGENT", "true"), AgentId::Hermes),
-    (Nonblank("HERMES_SESSION_ID"), AgentId::Hermes),
-    (Exact("OPENCLAW_SHELL", "exec"), AgentId::OpenClaw),
-    (Nonblank("JUNIE_SHIM_PATH"), AgentId::Junie),
-    (Exact("VTCODE", "1"), AgentId::VTCode),
-    (Nonblank("KIMI_CODE_SESSION_ID"), AgentId::KimiCode),
-    (Exact("VIBE_SESSION", "1"), AgentId::MistralVibe),
-    (Nonblank("LETTA_AGENT_ID"), AgentId::LettaCode),
-    (Nonblank("LETTA_CONVERSATION_ID"), AgentId::LettaCode),
-    (Exact("AUTOHAND_CLI", "1"), AgentId::Autohand),
-    (Nonblank("FX_SESSION_ID"), AgentId::Fx),
-    (Nonblank("FX_AGENT"), AgentId::Fx),
-    (Nonblank("FX_PARENT_SESSION_ID"), AgentId::Fx),
-    (Nonblank("FX_BIN"), AgentId::Fx),
-    (Exact("OR_APP_NAME", "Aider"), AgentId::Aider),
-    (Nonblank("CODEWHALE_AGENT_PROJECT"), AgentId::CodeWhale),
-    (Nonblank("CODEWHALE_AGENT_POSTURE"), AgentId::CodeWhale),
-    (Nonblank("CODEWHALE_AGENT_THREAD_ID"), AgentId::CodeWhale),
-    (Nonblank("CODEWHALE_AGENT_TOOL_CALL_ID"), AgentId::CodeWhale),
-    (Nonblank("APODEX_SESSION_ID"), AgentId::FrontierAgent),
-    (Nonblank("WINDSURF_CASCADE_TERMINAL"), AgentId::Windsurf),
-    (Nonblank("ASTRBOT_CLI"), AgentId::AstrBot),
-    // Meta personal agent Muse (codename Hatch; distinct from Muse Code).
-    (Nonblank("JARVIS_IS_ASSIGNED"), AgentId::Muse),
-    (Nonblank("JARVIS_TOOL_CALL_ID"), AgentId::Muse),
-    (Nonblank("JARVIS_HATCHLING_ID"), AgentId::Muse),
-    (Nonblank("HATCH_API_SOCKET"), AgentId::Muse),
-    // Cue (Manus desktop app) precedes Manus.
-    (Nonblank("MANUS_LONG_DESKTOP_WORKER"), AgentId::Cue),
-    (Nonblank("MANUS_OPERATOR_PLATFORM"), AgentId::Cue),
-    (Nonblank("MANUS_ADDON_RUNTIME_SPEC_PATH"), AgentId::Manus),
-    (
-        Nonblank("MANUS_ADDON_RUNTIME_SPECS_REVISION"),
-        AgentId::Manus,
-    ),
-    (Nonblank("DOUBAO_OFFICE_AGENT_NAME"), AgentId::DoubaoWork),
-    // Legacy pre-v3.7 Cursor fallback: older Cursor builds set CURSOR_TRACE_ID
-    // in every integrated terminal, distinguished by its agent-mode PAGER.
-    (
-        All(&[
-            Nonempty("CURSOR_TRACE_ID"),
-            Exact("PAGER", "head -n 10000 | cat"),
-        ]),
-        AgentId::Cursor,
-    ),
-    // Outer sandbox / VM / terminal fallbacks stay at the end so any explicit
-    // coding CLI invoked inside them retains its own identity.
-    (Nonblank("DEVIN_DIR"), AgentId::Devin),
-    (Nonblank("DEVIN_DISABLE_HISTEXPAND"), AgentId::Devin),
-    (Nonblank("INSTINCT_OUTER_TOOL_USE_ID"), AgentId::Instinct),
-    (
-        Nonblank("INSTINCT_OUTER_TOOL_USE_STARTED_AT"),
-        AgentId::Instinct,
-    ),
-    (
-        Nonblank("INSTINCT_OUTER_TOOL_USE_TIMEOUT_SECONDS"),
-        AgentId::Instinct,
-    ),
-    (Nonblank("TODAY_ENV"), AgentId::Today),
-    (Nonblank("GEMINI_WORKSPACE_DIR"), AgentId::GeminiTasks),
-    // Google Jules runs as `swebot` with `HOME=/home/jules`.
-    (
-        All(&[Exact("USER", "swebot"), Exact("HOME", "/home/jules")]),
-        AgentId::Jules,
-    ),
-    // Zed's ACP agent terminals disable pagers with PAGER="" and GIT_PAGER="cat"
-    // inside a Zed terminal. Checked after all CLIs because external ACP agents
-    // launched by Zed also receive these vars.
-    (
-        All(&[
-            Exact("TERM_PROGRAM", "zed"),
-            Exact("PAGER", ""),
-            Exact("GIT_PAGER", "cat"),
-        ]),
-        AgentId::Zed,
-    ),
-    (
-        All(&[
-            Exact("ZED_TERM", "true"),
-            Exact("PAGER", ""),
-            Exact("GIT_PAGER", "cat"),
-        ]),
-        AgentId::Zed,
-    ),
-];
-
-const FILE_SIGNALS: &[(&str, AgentId)] = &[("/opt/.devin", AgentId::Devin)];
 
 /// Source of environment variables for [`Detector`].
 pub trait EnvSource {
@@ -1529,7 +601,7 @@ where
     E: Fn(&str) -> Option<String>,
     F: Fn(&str) -> bool,
 {
-    for var in ["AI_AGENT", "AGENT"] {
+    for &var in GENERIC_VARS {
         if let Some(value) = generic_value(env(var)) {
             let id = classify_generic_value(&value);
             if id.is_known() || var == "AI_AGENT" || is_truthy(&value) {
@@ -1557,7 +629,7 @@ where
     // AGENT is too generic to treat an arbitrary value as an agent name, so
     // it only counts when it names a known agent or is a bare true value.
     let mut generic_fallback = None;
-    for var in ["AI_AGENT", "AGENT"] {
+    for &var in GENERIC_VARS {
         if let Some(value) = generic_value(env(var)) {
             let id = classify_generic_value(&value);
             if !id.is_known() && var == "AGENT" && !is_truthy(&value) {
@@ -1608,26 +680,30 @@ where
     let mut signals: Vec<MatchedSignal> = Vec::new();
     let mut ignored: Vec<IgnoredSignal> = Vec::new();
     let mut fallbacks: Vec<(Agent, MatchedSignal)> = Vec::new();
-    let cowork_marker = nonempty(env("CLAUDE_CODE_IS_COWORK"));
 
     let mut push_agent = |id: AgentId, signal: Signal, kind: SignalKind| {
-        let refined = build_agent(id, signal.clone(), &env);
+        let (refined_id, refinement_sig) = refine_agent(id, &env);
+        let refined = Agent {
+            id: refined_id,
+            name: refined_id.name(),
+            signal: signal.clone(),
+            session_id: session_id_for(refined_id, &env),
+            traceparent: nonblank(env(TRACEPARENT_VAR)),
+        };
         signals.push(MatchedSignal {
             agent: id,
             signal,
             kind,
         });
-        if id == AgentId::ClaudeCode && refined.id == AgentId::Cowork {
-            if let Some(val) = cowork_marker.clone() {
-                signals.push(MatchedSignal {
-                    agent: AgentId::Cowork,
-                    signal: Signal::EnvVar {
-                        name: "CLAUDE_CODE_IS_COWORK",
-                        value: val,
-                    },
-                    kind: SignalKind::Refinement,
-                });
-            }
+        if let Some((var, val)) = refinement_sig {
+            signals.push(MatchedSignal {
+                agent: refined_id,
+                signal: Signal::EnvVar {
+                    name: var,
+                    value: val,
+                },
+                kind: SignalKind::Refinement,
+            });
         }
         if !matches.iter().any(|existing| existing.id == refined.id) {
             matches.push(refined);
@@ -1635,7 +711,7 @@ where
     };
 
     // 1. Generic AI_AGENT / AGENT
-    for var in ["AI_AGENT", "AGENT"] {
+    for &var in GENERIC_VARS {
         if let Some(raw) = env(var) {
             if raw.trim().is_empty() {
                 ignored.push(IgnoredSignal {
@@ -1725,78 +801,46 @@ fn collect_near_misses<E>(env: &E, ignored: &mut Vec<IgnoredSignal>)
 where
     E: Fn(&str) -> Option<String>,
 {
-    if let Some(val) = nonempty(env("CURSOR_TRACE_ID")) {
-        if env("PAGER").as_deref() != Some("head -n 10000 | cat") {
-            ignored.push(IgnoredSignal {
-                name: "CURSOR_TRACE_ID",
-                value: val,
-                reason: "present without legacy Cursor agent PAGER override",
-            });
+    for &(when, unless, reason) in NEAR_MISSES {
+        if let Some((name, value)) = when.read(env) {
+            if !unless.matches(env) {
+                ignored.push(IgnoredSignal {
+                    name,
+                    value,
+                    reason,
+                });
+            }
         }
     }
-    if let Some(val) = nonempty(env("CURSOR_EXTENSION_HOST_ROLE")) {
-        if val.trim() != "agent-exec" {
-            ignored.push(IgnoredSignal {
-                name: "CURSOR_EXTENSION_HOST_ROLE",
-                value: val,
-                reason: "role is not 'agent-exec'",
-            });
+}
+
+fn refine_agent<E>(id: AgentId, env: &E) -> (AgentId, Option<(&'static str, String)>)
+where
+    E: Fn(&str) -> Option<String>,
+{
+    for &(from, to, pred) in REFINEMENTS {
+        if id == from {
+            if let Some(matched) = pred.read(env) {
+                return (to, Some(matched));
+            }
         }
     }
-    if let Some(val) = nonempty(env("AGENT_CONTEXT_OUT")) {
-        if nonempty(env("AGENT_DISPLAY_OUT")).is_none() {
-            ignored.push(IgnoredSignal {
-                name: "AGENT_CONTEXT_OUT",
-                value: val,
-                reason: "missing companion AGENT_DISPLAY_OUT FIFO var",
-            });
-        }
-    } else if let Some(val) = nonempty(env("AGENT_DISPLAY_OUT")) {
-        ignored.push(IgnoredSignal {
-            name: "AGENT_DISPLAY_OUT",
-            value: val,
-            reason: "missing companion AGENT_CONTEXT_OUT FIFO var",
-        });
-    }
-    if let Some(val) = env("ZED_TERM").filter(|v| v == "true") {
-        if !(env("PAGER").as_deref() == Some("") && env("GIT_PAGER").as_deref() == Some("cat")) {
-            ignored.push(IgnoredSignal {
-                name: "ZED_TERM",
-                value: val,
-                reason: "ambient Zed terminal without ACP agent pager overrides",
-            });
-        }
-    }
-    if let Some(val) = nonblank(env("OPENCLAW_SHELL")) {
-        if val != "exec" {
-            ignored.push(IgnoredSignal {
-                name: "OPENCLAW_SHELL",
-                value: val,
-                reason: "OpenClaw shell mode is not 'exec'",
-            });
-        }
-    }
+    (id, None)
 }
 
 fn build_agent<E>(id: AgentId, signal: Signal, env: &E) -> Agent
 where
     E: Fn(&str) -> Option<String>,
 {
-    // Claude Code driven by the Cowork desktop app identifies as plain
-    // Claude Code through every other signal (CLAUDECODE, AI_AGENT), so
-    // any Claude Code identification is refined when the Cowork marker
-    // is present.
-    let id = if id == AgentId::ClaudeCode && nonempty(env("CLAUDE_CODE_IS_COWORK")).is_some() {
-        AgentId::Cowork
-    } else {
-        id
-    };
+    // Refine base identities when an overlay marker is present (e.g. Claude
+    // Code driven by Anthropic's Cowork desktop app).
+    let (id, _) = refine_agent(id, env);
     Agent {
         id,
         name: id.name(),
         signal,
         session_id: session_id_for(id, env),
-        traceparent: nonblank(env("TRACEPARENT")),
+        traceparent: nonblank(env(TRACEPARENT_VAR)),
     }
 }
 
@@ -1811,37 +855,41 @@ where
         .find_map(|rule| rule.read(env).map(|(_, value)| value))
 }
 
-/// Shared ambient shell/OS env vars that participate in compound/substring rules
-/// and must NOT be unconditionally removed by [`scrub_command`].
-#[cfg(feature = "std")]
-const SHARED_AMBIENT_VARS: &[&str] = &[
-    "HOME",
-    "USER",
-    "TERM_PROGRAM",
-    "PAGER",
-    "GIT_PAGER",
-    "PS1",
-    "PROMPT_COMMAND",
-    "AWS_EXECUTION_ENV",
-    "OR_APP_NAME",
-];
-
 /// Returns all environment variable names consulted during detection (including
 /// generic vars, tool rules, session IDs, and `TRACEPARENT`).
 pub fn detection_env_vars() -> Vec<&'static str> {
-    let mut vars = Vec::new();
-    for name in ["AI_AGENT", "AGENT", "CLAUDE_CODE_IS_COWORK", "TRACEPARENT"] {
-        vars.push(name);
-    }
-    for &(rule, _) in RULES {
-        rule.collect_var_names(&mut vars);
-    }
-    for &id in AgentId::ALL {
-        for &rule in id.session_rules() {
-            rule.collect_var_names(&mut vars);
+    DETECTION_ENV_VARS.to_vec()
+}
+
+/// Returns a copy of `env` with AI agent detection and session environment
+/// variables removed while preserving standard shell variables (`PATH`, `HOME`,
+/// `USER`, `TMPDIR`, etc.).
+///
+/// Shared variables such as `PS1`, `PROMPT_COMMAND`, `PAGER`, `AWS_EXECUTION_ENV`,
+/// and `OR_APP_NAME` are removed only when their value matches an agent signal.
+pub fn scrub_env(env: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let mut out = env.clone();
+    for &var in DETECTION_ENV_VARS {
+        if !SHARED_AMBIENT_VARS.contains(&var) {
+            out.remove(var);
         }
     }
-    vars
+    let lookup = |name: &str| env.get(name).cloned();
+    for &(var, pred) in SCRUB_CONDITIONAL_REMOVALS {
+        if pred.matches(&lookup) {
+            out.remove(var);
+        }
+    }
+    out
+}
+
+/// Scrubs inherited AI agent markers from `env` (via [`scrub_env`]) and sets
+/// `AI_AGENT` to `id`'s canonical slug so a child or simulated environment sees
+/// a clean, deterministic agent identity.
+pub fn impersonate_env(env: &BTreeMap<String, String>, id: AgentId) -> BTreeMap<String, String> {
+    let mut out = scrub_env(env);
+    out.insert(GENERIC_VARS[0].to_owned(), id.as_str().to_owned());
+    out
 }
 
 /// Removes AI agent detection and session environment variables from `cmd`
@@ -1854,26 +902,16 @@ pub fn detection_env_vars() -> Vec<&'static str> {
 /// coding agent.
 #[cfg(feature = "std")]
 pub fn scrub_command(cmd: &mut Command) -> &mut Command {
-    for var in detection_env_vars() {
+    for &var in DETECTION_ENV_VARS {
         if !SHARED_AMBIENT_VARS.contains(&var) {
             cmd.env_remove(var);
         }
     }
-    for var in ["PS1", "PROMPT_COMMAND"] {
-        if env::var_os(var).is_some_and(|v| v.to_string_lossy().contains("###PS1JSON###")) {
+    let lookup = |name: &str| env::var_os(name).map(|v| v.to_string_lossy().into_owned());
+    for &(var, pred) in SCRUB_CONDITIONAL_REMOVALS {
+        if pred.matches(&lookup) {
             cmd.env_remove(var);
         }
-    }
-    if env::var_os("AWS_EXECUTION_ENV")
-        .is_some_and(|v| v.to_string_lossy().contains("AmazonQ-For-CLI"))
-    {
-        cmd.env_remove("AWS_EXECUTION_ENV");
-    }
-    if env::var_os("OR_APP_NAME").is_some_and(|v| v == "Aider") {
-        cmd.env_remove("OR_APP_NAME");
-    }
-    if env::var_os("PAGER").is_some_and(|v| v == "head -n 10000 | cat" || v.is_empty()) {
-        cmd.env_remove("PAGER");
     }
     cmd
 }
@@ -1883,7 +921,7 @@ pub fn scrub_command(cmd: &mut Command) -> &mut Command {
 /// deterministic agent environment.
 #[cfg(feature = "std")]
 pub fn impersonate_command(cmd: &mut Command, id: AgentId) -> &mut Command {
-    scrub_command(cmd).env("AI_AGENT", id.as_str())
+    scrub_command(cmd).env(GENERIC_VARS[0], id.as_str())
 }
 
 fn nonempty(v: Option<String>) -> Option<String> {
@@ -1895,10 +933,10 @@ fn nonblank(v: Option<String>) -> Option<String> {
 }
 
 fn is_falsy(value: &str) -> bool {
-    matches!(
-        value.trim().to_ascii_lowercase().as_str(),
-        "0" | "false" | "no" | "off"
-    )
+    let trimmed = value.trim();
+    FALSY_VALUES
+        .iter()
+        .any(|&v| trimmed.eq_ignore_ascii_case(v))
 }
 
 fn generic_value(v: Option<String>) -> Option<String> {
@@ -1907,10 +945,10 @@ fn generic_value(v: Option<String>) -> Option<String> {
 
 /// Bare true value of a generic var, naming no particular agent.
 fn is_truthy(value: &str) -> bool {
-    matches!(
-        value.trim().to_ascii_lowercase().as_str(),
-        "1" | "true" | "yes" | "on"
-    )
+    let trimmed = value.trim();
+    TRUTHY_VALUES
+        .iter()
+        .any(|&v| trimmed.eq_ignore_ascii_case(v))
 }
 
 /// Classify a generic `AGENT`/`AI_AGENT` value.
@@ -1924,7 +962,7 @@ fn is_truthy(value: &str) -> bool {
 ///    `claude-code_2.1.0_cli`, `devin_3000-11-1_agent`). Requiring a leading
 ///    digit after `_` avoids mangling non-version underscore names like
 ///    `AGENT=pi_worker_1` or `AI_AGENT=grok_build`.
-fn classify_generic_value(value: &str) -> AgentId {
+pub(crate) fn classify_generic_value(value: &str) -> AgentId {
     let trimmed = value.trim();
     let whole = classify_agent_value(trimmed);
     if whole.is_known() {
@@ -3074,6 +2112,45 @@ mod tests {
                 "val={val}"
             );
         }
+    }
+
+    #[test]
+    fn scrub_env_and_impersonate_env_work_in_no_std() {
+        let mut env = BTreeMap::new();
+        for (k, v) in [
+            ("CLAUDECODE", "1"),
+            ("CLAUDE_CODE_SESSION_ID", "s-1"),
+            ("PATH", "/usr/bin"),
+            ("HOME", "/home/alice"),
+            ("PAGER", "head -n 10000 | cat"),
+            ("PS1", "###PS1JSON###{}"),
+            ("AWS_EXECUTION_ENV", "AWS_Lambda_nodejs22.x"),
+            ("OR_APP_NAME", "Aider"),
+        ] {
+            env.insert(k.to_string(), v.to_string());
+        }
+        let scrubbed = scrub_env(&env);
+        assert!(!scrubbed.contains_key("CLAUDECODE"));
+        assert!(!scrubbed.contains_key("CLAUDE_CODE_SESSION_ID"));
+        assert!(!scrubbed.contains_key("PAGER"));
+        assert!(!scrubbed.contains_key("PS1"));
+        assert!(!scrubbed.contains_key("OR_APP_NAME"));
+        assert_eq!(scrubbed.get("PATH").map(String::as_str), Some("/usr/bin"));
+        assert_eq!(
+            scrubbed.get("HOME").map(String::as_str),
+            Some("/home/alice")
+        );
+        assert_eq!(
+            scrubbed.get("AWS_EXECUTION_ENV").map(String::as_str),
+            Some("AWS_Lambda_nodejs22.x")
+        );
+        assert!(Detector::from_env(&scrubbed).detect().is_none());
+
+        let impersonated = impersonate_env(&env, AgentId::KimiCode);
+        assert_eq!(
+            Detector::from_env(&impersonated).detect().unwrap().id,
+            AgentId::KimiCode
+        );
     }
 }
 

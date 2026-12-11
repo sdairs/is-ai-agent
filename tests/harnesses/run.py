@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 HARNESS = json.loads((HERE / "harnesses.json").read_text())
 GATEWAY_IMAGE = "python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
-BUILD_FILES = ["Cargo.toml", "Cargo.lock", "src/lib.rs", "examples/detect.rs", "tests/harnesses/probe.rs",
+BUILD_FILES = ["Cargo.toml", "Cargo.lock", "src/lib.rs", "src/generated.rs", "examples/detect.rs", "tests/harnesses/probe.rs",
                "tests/harnesses/install.mjs", "tests/harnesses/Dockerfile", "tests/harnesses/entrypoint.mjs", "tests/harnesses/discover.mjs", "tests/harnesses/harnesses.json"]
 MARKERS = {"PI_CODING_AGENT", "PI_SESSION_ID", "QWEN_CODE", "GEMINI_CLI",
            "QWEN_CODE_SESSION_ID", "OPENCODE", "OPENCODE_SESSION_ID", "OPENCODE_PID",
@@ -246,7 +246,9 @@ def run(args):
               "adapter_source_sha256": hashlib.sha256(b"".join((HERE / name).read_bytes() for name in
                   ("entrypoint.mjs", "discover.mjs", "gateway.py"))).hexdigest(),
               "platform": docker("image", "inspect", image, "--format", "{{.Os}}/{{.Architecture}}").stdout.strip(),
-              "library_source_sha256": hashlib.sha256((ROOT / "src/lib.rs").read_bytes()).hexdigest()}
+              "library_source_sha256": hashlib.sha256(b"".join(
+                  (ROOT / path).read_bytes() for path in ("src/lib.rs", "src/generated.rs")
+                  if (ROOT / path).exists())).hexdigest()}
     try:
         report["stage"] = "gateway"
         docker("network", "create", "--internal", network)

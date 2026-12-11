@@ -1,1 +1,26 @@
+# Rust
 /target
+
+# JavaScript / TypeScript (keep js/package-lock.json tracked for npm ci)
+js/dist/
+js/node_modules/
+js/*.tgz
+
+# Python
+python/dist/
+python/build/
+python/*.egg-info/
+python/src/*.egg-info/
+**/__pycache__/
+*.py[cod]
+
+# Java
+java/target/
+
+# C# / .NET
+csharp/**/bin/
+csharp/**/obj/
+
+# C++ / CMake
+cpp/build/
+/build/

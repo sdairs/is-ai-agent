@@ -1,0 +1,331 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  spec:
+    name: Spec, codegen & versions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Verify generated files match spec/rules.json
+        run: python3 scripts/generate.py --check
+
+      - name: Verify lockstep versions across all 7 languages
+        run: python3 scripts/check-versions.py
+
+      - name: Verify docs/agents.md is up to date
+        run: python3 scripts/sync-agents-doc.py --check
+
+  rust:
+    name: Rust (stable)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Format, test, lint, and docs
+        run: |
+          cargo fmt --check
+          cargo test --locked
+          cargo test --locked --all-features
+          cargo test --locked --no-default-features --lib
+          cargo test --locked --no-default-features --features serde --lib
+          cargo clippy --all-targets -- -D warnings
+          cargo clippy --all-targets --all-features -- -D warnings
+          cargo clippy --no-default-features --lib -- -D warnings
+          cargo clippy --no-default-features --features serde --lib -- -D warnings
+          RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features
+          rustfmt --edition 2024 --check tests/harnesses/probe.rs
+
+      - name: Audit detection against captured environments
+        run: python3 tests/harnesses/audit_detection.py
+
+      - name: Verify Rust crate package contents
+        run: python3 scripts/check-packages.py --lang rust
+
+  rust-msrv:
+    name: Rust MSRV (1.85.0)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: '1.85.0'
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Verify MSRV builds (std, no_std, and serde)
+        run: |
+          cargo check --locked --all-targets
+          cargo check --locked --all-targets --all-features
+          cargo check --locked --no-default-features --lib
+          cargo check --locked --no-default-features --features serde --lib
+
+  go:
+    name: Go (${{ matrix.go-version }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        go-version: ['1.21', '1.22']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go-version }}
+
+      - name: Check formatting
+        run: |
+          UNFORMATTED="$(gofmt -l .)"
+          if [ -n "$UNFORMATTED" ]; then
+            echo "Unformatted Go files:"
+            echo "$UNFORMATTED"
+            exit 1
+          fi
+
+      - name: Vet and test
+        run: |
+          go vet ./...
+          go test -race -v ./...
+
+      - name: Verify Go module packaging
+        run: python3 scripts/check-packages.py --lang go
+
+  js:
+    name: JavaScript / TypeScript (Node ${{ matrix.node-version }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ['20', '22', '24']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+          cache-dependency-path: js/package-lock.json
+
+      - name: Install, build, and test
+        working-directory: js
+        run: |
+          npm ci
+          npm run build
+          npm test
+
+      - name: Verify ESM import and CJS require entrypoints
+        run: |
+          node --input-type=module -e '
+            import { AgentId, Detector } from "./js/dist/esm/index.js";
+            const a = Detector.fromEnv({ CLAUDECODE: "1" }).detect();
+            if (!a || a.id !== AgentId.ClaudeCode) {
+              console.error("ESM check failed:", a);
+              process.exit(1);
+            }
+          '
+          node -e '
+            const { AgentId, Detector } = require("./js/dist/cjs/index.js");
+            const a = Detector.fromEnv({ CLAUDECODE: "1" }).detect();
+            if (!a || a.id !== AgentId.ClaudeCode) {
+              console.error("CJS check failed:", a);
+              process.exit(1);
+            }
+          '
+
+      - name: Verify npm package contents
+        run: python3 scripts/check-packages.py --lang js
+
+  python:
+    name: Python (${{ matrix.python-version }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.9', '3.12', '3.13']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Run unit tests
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+          PYTHONPATH: python/src
+        run: python3 -m unittest discover -s python/tests -v
+
+      - name: Setup uv for package verification
+        if: matrix.python-version == '3.12'
+        uses: astral-sh/setup-uv@v5
+
+      - name: Verify Python wheel and sdist contents
+        if: matrix.python-version == '3.12'
+        run: python3 scripts/check-packages.py --lang python
+
+  java:
+    name: Java 17 (Temurin)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Test and build Javadoc
+        run: mvn -f java/pom.xml -B test javadoc:javadoc
+
+      - name: Verify Java artifact packaging
+        run: python3 scripts/check-packages.py --lang java
+
+  csharp:
+    name: C# (.NET 8)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build and test
+        run: |
+          dotnet build csharp/IsAiAgent.sln -c Release
+          dotnet run --project csharp/tests/IsAiAgent.Tests -c Release --no-build
+
+      - name: Verify NuGet package contents
+        run: python3 scripts/check-packages.py --lang csharp
+
+  cpp:
+    name: C++17 (${{ matrix.compiler }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Ensure compiler is available
+        if: matrix.compiler == 'clang++'
+        run: command -v clang++ >/dev/null || (sudo apt-get update && sudo apt-get install -y clang)
+
+      - name: Configure, build, and test (cpp/ standalone CMake)
+        run: |
+          cmake -S cpp -B "${{ runner.temp }}/build-cpp" \
+            -DCMAKE_CXX_COMPILER="${{ matrix.compiler }}" \
+            -DCMAKE_CXX_FLAGS="-Wall -Wextra -Wpedantic -Werror"
+          cmake --build "${{ runner.temp }}/build-cpp" --parallel
+          ctest --test-dir "${{ runner.temp }}/build-cpp" --output-on-failure
+
+      - name: Configure, build, and test (root CMake FetchContent entry)
+        run: |
+          cmake -S . -B "${{ runner.temp }}/build-root" \
+            -DCMAKE_CXX_COMPILER="${{ matrix.compiler }}" \
+            -DCMAKE_CXX_FLAGS="-Wall -Wextra -Wpedantic -Werror"
+          cmake --build "${{ runner.temp }}/build-root" --parallel
+          ctest --test-dir "${{ runner.temp }}/build-root" --output-on-failure
+
+      - name: Verify C++ headers and CMake packaging
+        run: python3 scripts/check-packages.py --lang cpp
+
+  conformance:
+    name: Cross-language conformance (all 7 languages)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: js/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build JS/TS dist
+        working-directory: js
+        run: |
+          npm ci
+          npm run build
+
+      - name: Run 7-language conformance suite (spec + observed inventory)
+        run: python3 scripts/conformance.py

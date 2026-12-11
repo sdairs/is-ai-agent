@@ -1,10 +1,13 @@
 name: Release
 
-# Runs when a GitHub release is published:
-#   verify   -> tag matches Cargo.toml, tests and crate contents pass
-#   binaries -> build the CLI per target and attach archives to the release
-#   publish  -> cargo publish (because crates.io is irreversible)
-#   homebrew -> update Formula/is-ai-agent.rb in sdairs/homebrew-tap (optional)
+# Unified lockstep 7-language release pipeline.
+# Runs when a GitHub release is published, or manually via workflow_dispatch
+# (with optional `publish_targets` to retry individual registries cleanly):
+#   verify            -> tag matches VERSION + all 7 manifests, codegen, tests, conformance, packaging
+#   binaries          -> build the Rust CLI per target and attach archives to the release
+#   cpp-release-asset -> attach amalgamated single-header is_ai_agent.hpp (+ .sha256) to the release
+#   publish-*         -> idempotently publish to crates.io, npm, PyPI, Go proxy, NuGet, Maven Central
+#   homebrew          -> update Formula/is-ai-agent.rb in sdairs/homebrew-tap (optional)
 #
 # Assets are named `is-ai-agent-<tag>-<target>.{tar.gz,zip}` so mise can pick
 # one by OS/arch: `mise use -g github:sdairs/is-ai-agent`.
@@ -12,44 +15,143 @@ name: Release
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to verify and publish (e.g. v0.9.0)
+        required: true
+        type: string
+      publish_targets:
+        description: "Targets to publish: 'all' or comma-separated subset (binaries,cpp,crates,npm,pypi,go,nuget,maven,homebrew)"
+        required: false
+        default: all
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   verify:
-    name: Verify ${{ github.event.release.tag_name }}
-    runs-on: ubuntu-latest
+    name: Verify ${{ github.event.release.tag_name || inputs.tag }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      targets: ${{ steps.meta.outputs.targets }}
     steps:
+      - name: Resolve release tag and publish targets
+        id: meta
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          RAW_TARGETS: ${{ inputs.publish_targets || 'all' }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RELEASE_TAG" ]; then
+            echo "::error::Release tag could not be determined."
+            exit 1
+          fi
+          VERSION="${RELEASE_TAG#v}"
+          CLEAN_TARGETS="$(printf '%s' "$RAW_TARGETS" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
+          if [ -z "$CLEAN_TARGETS" ]; then
+            CLEAN_TARGETS="all"
+          fi
+          {
+            echo "tag=${RELEASE_TAG}"
+            echo "version=${VERSION}"
+            echo "targets=,${CLEAN_TARGETS},"
+          } >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.meta.outputs.tag }}
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
-      - name: Verify release tag matches Cargo.toml version
-        run: |
-          TAG="${GITHUB_REF_NAME#v}"
-          VERSION="$(cargo metadata --no-deps --format-version 1 \
-            | python3 -c 'import json,sys; print(json.load(sys.stdin)["packages"][0]["version"])')"
-          if [ "$TAG" != "$VERSION" ]; then
-            echo "::error::Tag '$GITHUB_REF_NAME' (parsed as '$TAG') does not match Cargo.toml version '$VERSION'"
-            exit 1
-          fi
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
 
-      - name: Run tests
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: js/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: astral-sh/setup-uv@v5
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Verify lockstep versions, generated files, and docs
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          python3 scripts/check-versions.py --tag "$RELEASE_TAG"
+          python3 scripts/generate.py --check
+          python3 scripts/sync-agents-doc.py --check
+
+      - name: Run Rust test suite
         run: |
           cargo test --locked --verbose
           cargo test --locked --all-features --verbose
           cargo test --locked --no-default-features --lib
           cargo test --locked --no-default-features --features serde --lib
 
-      - name: Verify published crate contents
-        run: python3 .github/scripts/check-package.py
+      - name: Run Go test suite
+        run: go test -race ./...
+
+      - name: Build and test JavaScript / TypeScript
+        working-directory: js
+        run: |
+          npm ci
+          npm run build
+          npm test
+
+      - name: Run Python test suite
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+          PYTHONPATH: python/src
+        run: python3 -m unittest discover -s python/tests -v
+
+      - name: Run Java test suite and Javadoc check
+        run: mvn -f java/pom.xml -B test javadoc:javadoc
+
+      - name: Build and test C# (.NET)
+        run: |
+          dotnet build csharp/IsAiAgent.sln -c Release
+          dotnet run --project csharp/tests/IsAiAgent.Tests -c Release --no-build
+
+      - name: Build and test C++17
+        run: |
+          cmake -S cpp -B "${{ runner.temp }}/build-cpp" -DCMAKE_CXX_FLAGS="-Wall -Wextra -Wpedantic -Werror"
+          cmake --build "${{ runner.temp }}/build-cpp" --parallel
+          ctest --test-dir "${{ runner.temp }}/build-cpp" --output-on-failure
+
+      - name: Run 7-language conformance suite
+        run: python3 scripts/conformance.py
+
+      - name: Verify package artifacts across all 7 languages
+        run: python3 scripts/check-packages.py
 
   binaries:
     name: Binary ${{ matrix.target }}
     needs: verify
+    if: ${{ needs.verify.outputs.targets == ',all,' || contains(needs.verify.outputs.targets, ',binaries,') }}
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write
@@ -65,6 +167,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.verify.outputs.tag }}
           persist-credentials: false
 
       - uses: taiki-e/upload-rust-binary-action@f0d45ae91ee7b8ee928de7a9d04d893a08bcbec6 # v1.30.2
@@ -80,34 +183,387 @@ jobs:
           # installs `cross` or pulls its container images.
           build-tool: cargo
 
-  publish:
-    name: Publish to crates.io
-    needs: binaries
-    runs-on: ubuntu-latest
+  cpp-release-asset:
+    name: Upload C++17 single-header release asset
+    needs: verify
+    if: ${{ needs.verify.outputs.targets == ',all,' || contains(needs.verify.outputs.targets, ',cpp,') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.verify.outputs.tag }}
+          persist-credentials: false
+
+      - name: Package and upload is_ai_agent.hpp and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
+        run: |
+          set -euo pipefail
+          ASSET_DIR="$(mktemp -d)"
+          trap 'rm -rf "$ASSET_DIR"' EXIT
+          cp cpp/single_include/is_ai_agent.hpp "$ASSET_DIR/is_ai_agent.hpp"
+          (
+            cd "$ASSET_DIR"
+            sha256sum is_ai_agent.hpp > is_ai_agent.hpp.sha256
+          )
+          gh release upload "$RELEASE_TAG" \
+            "$ASSET_DIR/is_ai_agent.hpp" \
+            "$ASSET_DIR/is_ai_agent.hpp.sha256" \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber
+
+  publish-crates:
+    name: Publish to crates.io
+    needs: [verify, binaries, cpp-release-asset]
+    if: >-
+      ${{ always() &&
+          needs.verify.result == 'success' &&
+          (needs.binaries.result == 'success' || needs.binaries.result == 'skipped') &&
+          (needs.cpp-release-asset.result == 'success' || needs.cpp-release-asset.result == 'skipped') &&
+          (needs.verify.outputs.targets == ',all,' || contains(needs.verify.outputs.targets, ',crates,')) }}
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.verify.outputs.tag }}
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
 
-      - name: Publish to crates.io
+      - name: Publish to crates.io (idempotent)
         env:
+          VERSION: ${{ needs.verify.outputs.version }}
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
-        run: cargo publish --locked
+        run: |
+          set -euo pipefail
+          STATUS="$(curl -sS -o /dev/null -w '%{http_code}' \
+            -H 'User-Agent: is-ai-agent-release-workflow' \
+            "https://crates.io/api/v1/crates/is-ai-agent/${VERSION}")"
+          if [ "$STATUS" = "200" ]; then
+            echo "is-ai-agent ${VERSION} is already published on crates.io; skipping."
+            exit 0
+          fi
+          cargo publish --locked
+
+  publish-npm:
+    name: Publish to npm (@sdairs/is-ai-agent)
+    needs: [verify, binaries, cpp-release-asset]
+    if: >-
+      ${{ always() &&
+          needs.verify.result == 'success' &&
+          (needs.binaries.result == 'success' || needs.binaries.result == 'skipped') &&
+          (needs.cpp-release-asset.result == 'success' || needs.cpp-release-asset.result == 'skipped') &&
+          (needs.verify.outputs.targets == ',all,' || contains(needs.verify.outputs.targets, ',npm,')) }}
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.verify.outputs.tag }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: js/package-lock.json
+
+      - name: Ensure npm supports Trusted Publishing OIDC (>= 11.5.1)
+        run: npm install -g npm@latest
+
+      - name: Build package
+        working-directory: js
+        run: |
+          npm ci
+          npm run build
+
+      - name: Publish to npm (idempotent, OIDC with optional NPM_TOKEN fallback)
+        working-directory: js
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          if npm view "@sdairs/is-ai-agent@${VERSION}" version >/dev/null 2>&1; then
+            echo "@sdairs/is-ai-agent@${VERSION} is already published on npm; skipping."
+            exit 0
+          fi
+          if [ -n "${NPM_TOKEN:-}" ]; then
+            WORK_DIR="$(mktemp -d)"
+            trap 'rm -rf "$WORK_DIR"' EXIT
+            printf '//registry.npmjs.org/:_authToken=%s\n' "$NPM_TOKEN" > "$WORK_DIR/.npmrc"
+            chmod 600 "$WORK_DIR/.npmrc"
+            NPM_CONFIG_USERCONFIG="$WORK_DIR/.npmrc" npm publish --provenance --access public
+          else
+            npm publish --provenance --access public
+          fi
+
+  publish-pypi:
+    name: Publish to PyPI (is-ai-agent)
+    needs: [verify, binaries, cpp-release-asset]
+    if: >-
+      ${{ always() &&
+          needs.verify.result == 'success' &&
+          (needs.binaries.result == 'success' || needs.binaries.result == 'skipped') &&
+          (needs.cpp-release-asset.result == 'success' || needs.cpp-release-asset.result == 'skipped') &&
+          (needs.verify.outputs.targets == ',all,' || contains(needs.verify.outputs.targets, ',pypi,')) }}
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.verify.outputs.tag }}
+          persist-credentials: false
+
+      - name: Check whether version is already published on PyPI
+        id: check
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -euo pipefail
+          STATUS="$(curl -sS -o /dev/null -w '%{http_code}' \
+            "https://pypi.org/pypi/is-ai-agent/${VERSION}/json")"
+          if [ "$STATUS" = "200" ]; then
+            echo "is-ai-agent ${VERSION} is already published on PyPI; skipping."
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Python
+        if: steps.check.outputs.published != 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup uv
+        if: steps.check.outputs.published != 'true'
+        uses: astral-sh/setup-uv@v5
+
+      - name: Build sdist and wheel
+        if: steps.check.outputs.published != 'true'
+        run: uv build python --out-dir python/dist
+
+      - name: Publish via PyPI Trusted Publishing (OIDC)
+        if: steps.check.outputs.published != 'true'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: python/dist
+          skip-existing: true
+
+  publish-go:
+    name: Warm Go module proxy (proxy.golang.org)
+    needs: [verify, binaries, cpp-release-asset]
+    if: >-
+      ${{ always() &&
+          needs.verify.result == 'success' &&
+          (needs.binaries.result == 'success' || needs.binaries.result == 'skipped') &&
+          (needs.cpp-release-asset.result == 'success' || needs.cpp-release-asset.result == 'skipped') &&
+          (needs.verify.outputs.targets == ',all,' || contains(needs.verify.outputs.targets, ',go,')) }}
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Request module version from proxy.golang.org
+        env:
+          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --retry-delay 5 \
+            "https://proxy.golang.org/github.com/sdairs/is-ai-agent/@v/${RELEASE_TAG}.info"
+          echo ""
+
+  publish-nuget:
+    name: Publish to NuGet (IsAiAgent)
+    needs: [verify, binaries, cpp-release-asset]
+    if: >-
+      ${{ always() &&
+          needs.verify.result == 'success' &&
+          (needs.binaries.result == 'success' || needs.binaries.result == 'skipped') &&
+          (needs.cpp-release-asset.result == 'success' || needs.cpp-release-asset.result == 'skipped') &&
+          (needs.verify.outputs.targets == ',all,' || contains(needs.verify.outputs.targets, ',nuget,')) }}
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.verify.outputs.tag }}
+          persist-credentials: false
+
+      - name: Check whether version is already published on NuGet
+        id: check
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -euo pipefail
+          VERSION_LOWER="$(printf '%s' "$VERSION" | tr '[:upper:]' '[:lower:]')"
+          STATUS="$(curl -sS -o /dev/null -w '%{http_code}' \
+            "https://api.nuget.org/v3-flatcontainer/isaiagent/${VERSION_LOWER}/isaiagent.nuspec")"
+          if [ "$STATUS" = "200" ]; then
+            echo "IsAiAgent ${VERSION} is already published on NuGet; skipping."
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup .NET
+        if: steps.check.outputs.published != 'true'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Login to NuGet via OIDC Trusted Publishing
+        if: steps.check.outputs.published != 'true' && secrets.NUGET_API_KEY == ''
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          user: sdairs
+
+      - name: Pack and publish to NuGet (idempotent)
+        if: steps.check.outputs.published != 'true'
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY || steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: |
+          set -euo pipefail
+          dotnet pack csharp/src/IsAiAgent/IsAiAgent.csproj -c Release -o ./nupkg
+
+          dotnet nuget push ./nupkg/*.nupkg \
+            --api-key "$NUGET_API_KEY" \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate
+
+  publish-maven:
+    name: Publish to Maven Central (io.github.sdairs:is-ai-agent)
+    needs: [verify, binaries, cpp-release-asset]
+    if: >-
+      ${{ always() &&
+          needs.verify.result == 'success' &&
+          (needs.binaries.result == 'success' || needs.binaries.result == 'skipped') &&
+          (needs.cpp-release-asset.result == 'success' || needs.cpp-release-asset.result == 'skipped') &&
+          (needs.verify.outputs.targets == ',all,' || contains(needs.verify.outputs.targets, ',maven,')) }}
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.verify.outputs.tag }}
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Publish to Maven Central (idempotent)
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          MAVEN_GPG_PRIVATE_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          STATUS="$(curl -sS -o /dev/null -w '%{http_code}' \
+            "https://repo1.maven.org/maven2/io/github/sdairs/is-ai-agent/${VERSION}/is-ai-agent-${VERSION}.pom")"
+          if [ "$STATUS" = "200" ]; then
+            echo "io.github.sdairs:is-ai-agent:${VERSION} is already published on Maven Central; skipping."
+            exit 0
+          fi
+
+          if [ -z "${MAVEN_CENTRAL_USERNAME:-}" ] || [ -z "${MAVEN_CENTRAL_PASSWORD:-}" ] || [ -z "${MAVEN_GPG_PRIVATE_KEY:-}" ]; then
+            echo "Skipping Maven Central publish (MAVEN_CENTRAL_USERNAME, MAVEN_CENTRAL_PASSWORD, or MAVEN_GPG_PRIVATE_KEY is not set). See docs/publishing.md."
+            exit 0
+          fi
+
+          WORK_DIR="$(mktemp -d)"
+          trap 'rm -rf "$WORK_DIR"' EXIT
+
+          export GNUPGHOME="$WORK_DIR/gnupg"
+          mkdir -p "$GNUPGHOME"
+          chmod 700 "$GNUPGHOME"
+          printf 'use-agent\npinentry-mode loopback\n' > "$GNUPGHOME/gpg.conf"
+          printf 'allow-loopback-pinentry\n' > "$GNUPGHOME/gpg-agent.conf"
+          printf '%s\n' "$MAVEN_GPG_PRIVATE_KEY" | gpg --batch --import
+
+          python3 - "$WORK_DIR/settings.xml" <<'PYTHON'
+          import os, sys
+          from xml.sax.saxutils import escape
+
+          out_path = sys.argv[1]
+          username = escape(os.environ["MAVEN_CENTRAL_USERNAME"])
+          password = escape(os.environ["MAVEN_CENTRAL_PASSWORD"])
+          passphrase = escape(os.environ.get("MAVEN_GPG_PASSPHRASE", ""))
+
+          xml = f"""<?xml version="1.0" encoding="UTF-8"?>
+          <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">
+            <servers>
+              <server>
+                <id>central</id>
+                <username>{username}</username>
+                <password>{password}</password>
+              </server>
+            </servers>
+            <profiles>
+              <profile>
+                <id>gpg-sign</id>
+                <activation>
+                  <activeByDefault>true</activeByDefault>
+                </activation>
+                <properties>
+                  <gpg.passphrase>{passphrase}</gpg.passphrase>
+                </properties>
+              </profile>
+            </profiles>
+          </settings>
+          """
+          with open(out_path, "w", encoding="utf-8") as fh:
+              fh.write(xml)
+          PYTHON
+          chmod 600 "$WORK_DIR/settings.xml"
+
+          mvn -f java/pom.xml -s "$WORK_DIR/settings.xml" -B -Prelease -DskipTests deploy
 
   homebrew:
     name: Update Homebrew tap
-    needs: publish
+    needs: [verify, binaries, publish-crates]
+    if: >-
+      ${{ always() &&
+          needs.verify.result == 'success' &&
+          (needs.binaries.result == 'success' || needs.binaries.result == 'skipped') &&
+          (needs.publish-crates.result == 'success' || needs.publish-crates.result == 'skipped') &&
+          (needs.verify.outputs.targets == ',all,' || contains(needs.verify.outputs.targets, ',homebrew,')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.verify.outputs.tag }}
           persist-credentials: false
 
       - name: Update Formula/is-ai-agent.rb in sdairs/homebrew-tap
         env:
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
           TAP_REPO: sdairs/homebrew-tap
         run: |
           set -euo pipefail
