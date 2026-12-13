@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const validName = /^[A-Za-z_][A-Za-z0-9_]{0,95}$/;
 const executables = new Set(["agent-probe", "node", "bash", "sh", "dash", "zsh",
-  "goose", "cline", "pi", "qwen", "opencode", "copilot", "crush", "codex", "claude", "gemini"]);
+  "goose", "cline", "pi", "qwen", "opencode", "copilot", "crush", "codex", "claude", "gemini", "kimi"]);
 
 export function compareEnvironment(before, after) {
   return Object.fromEntries([...new Set([...Object.keys(before), ...Object.keys(after)])]

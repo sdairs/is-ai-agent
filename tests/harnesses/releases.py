@@ -55,7 +55,9 @@ def exact_version(value):
 
 
 def release_asset(release, name):
-    asset = next(a for a in release["assets"] if a["name"] == name)
+    asset = next((a for a in release.get("assets", []) if a["name"] == name), None)
+    if asset is None:
+        raise ValueError(f"Missing release asset {name}")
     url = asset["browser_download_url"]
     if not url.startswith("https://github.com/") or urlsplit(url).query:
         raise ValueError("Unexpected release asset URL")
@@ -63,6 +65,27 @@ def release_asset(release, name):
     if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
         digest = "sha256:" + hashlib.sha256(read_url(url, 512 * 1024 * 1024)).hexdigest()
     return {"url": url, "sha256": digest.removeprefix("sha256:")}
+
+
+def required_asset_names(harness, version):
+    names = []
+    for arch, target in [("arm64", "aarch64"), ("x64", "x86_64")]:
+        libc = "gnu" if harness == "vtcode" and arch == "arm64" else "musl"
+        name = (f"goose-{target}-unknown-linux-musl.tar.gz" if harness == "goose"
+                else f"vtcode-{version}-{target}-unknown-linux-{libc}.tar.gz")
+        names.append((arch, target, name))
+    return names
+
+
+def has_all_assets(harness, release):
+    if release.get("draft") or release.get("prerelease"):
+        return False
+    try:
+        version = exact_version(release["tag_name"].removeprefix("v"))
+    except (KeyError, ValueError):
+        return False
+    available = {a.get("name") for a in release.get("assets", [])}
+    return all(name in available for _, _, name in required_asset_names(harness, version))
 
 
 def resolve(harness, pinned, selector="latest"):
@@ -99,15 +122,21 @@ def resolve(harness, pinned, selector="latest"):
                       else hashlib.sha256(read_url(url, 512 * 1024 * 1024)).hexdigest())
             spec["source"] = {"url": url, "sha256": digest}
         else:
+            if selector == "latest" and not has_all_assets(harness, release):
+                # A newly published release can briefly lack target CLI archives
+                # (e.g. Goose ACP-only publish before musl tarballs upload).
+                # Fall back to the newest complete stable release.
+                recent = json_url(f"https://api.github.com/repos/{repo}/releases?per_page=10")
+                complete = next((r for r in recent if has_all_assets(harness, r)), None)
+                if complete is None:
+                    raise ValueError(f"No complete stable release assets found for {harness}")
+                release = complete
             version = exact_version(release["tag_name"].removeprefix("v"))
             if selector != "latest" and version != selector:
                 raise ValueError("Resolved release differs from requested version")
             spec["version"] = version
             spec["assets"] = {}
-            for arch, target in [("arm64", "aarch64"), ("x64", "x86_64")]:
-                libc = "gnu" if harness == "vtcode" and arch == "arm64" else "musl"
-                name = (f"goose-{target}-unknown-linux-musl.tar.gz" if harness == "goose"
-                        else f"vtcode-{version}-{target}-unknown-linux-{libc}.tar.gz")
+            for arch, target, name in required_asset_names(harness, version):
                 spec["assets"][arch] = {**release_asset(release, name), "arch": target}
         spec["release_tag"] = release["tag_name"]
     else:

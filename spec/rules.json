@@ -1,0 +1,2140 @@
+{
+  "spec_version": 1,
+  "generic": {
+    "vars": [
+      "AI_AGENT",
+      "AGENT"
+    ],
+    "falsy_values": [
+      "0",
+      "false",
+      "no",
+      "off"
+    ],
+    "truthy_values": [
+      "1",
+      "true",
+      "yes",
+      "on"
+    ],
+    "unknown": {
+      "enum_name": "Unknown",
+      "slug": "unknown",
+      "name": "AI agent",
+      "doc": "An agent signal was detected, but its specific identity is not known."
+    }
+  },
+  "traceparent_var": "TRACEPARENT",
+  "agents": [
+    {
+      "enum_name": "ClaudeCode",
+      "slug": "claude-code",
+      "name": "Claude Code",
+      "doc": "Anthropic's Claude Code CLI.",
+      "aliases": [
+        "claude",
+        "claudecode"
+      ],
+      "session_vars": [
+        {
+          "op": "nonempty",
+          "var": "CLAUDE_CODE_SESSION_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "Cursor",
+      "slug": "cursor",
+      "name": "Cursor",
+      "doc": "Cursor IDE or CLI agent surface.",
+      "aliases": [],
+      "session_vars": [
+        {
+          "op": "nonblank",
+          "var": "CURSOR_CONVERSATION_ID"
+        },
+        {
+          "op": "nonempty",
+          "var": "CURSOR_TRACE_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "CursorCli",
+      "slug": "cursor-cli",
+      "name": "Cursor CLI",
+      "doc": "Cursor CLI agent execution context.",
+      "aliases": [],
+      "session_vars": [
+        {
+          "op": "nonblank",
+          "var": "CURSOR_CONVERSATION_ID"
+        },
+        {
+          "op": "nonempty",
+          "var": "CURSOR_TRACE_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "GeminiCli",
+      "slug": "gemini-cli",
+      "name": "Gemini CLI",
+      "doc": "Google's Gemini CLI.",
+      "aliases": [
+        "gemini"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "Codex",
+      "slug": "codex",
+      "name": "OpenAI Codex",
+      "doc": "OpenAI Codex CLI.",
+      "aliases": [],
+      "session_vars": [
+        {
+          "op": "nonempty",
+          "var": "CODEX_THREAD_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "Augment",
+      "slug": "augment",
+      "name": "Augment",
+      "doc": "Augment Code agent.",
+      "aliases": [
+        "augment-cli"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "Cline",
+      "slug": "cline",
+      "name": "Cline",
+      "doc": "Cline coding agent.",
+      "aliases": [],
+      "session_vars": [
+        {
+          "op": "nonempty",
+          "var": "CLINE_TASK_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "OpenCode",
+      "slug": "opencode",
+      "name": "OpenCode",
+      "doc": "OpenCode CLI / TUI.",
+      "aliases": [],
+      "session_vars": [
+        {
+          "op": "nonblank",
+          "var": "OPENCODE_SESSION_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "Trae",
+      "slug": "trae",
+      "name": "TRAE AI",
+      "doc": "ByteDance TRAE AI.",
+      "aliases": [],
+      "session_vars": []
+    },
+    {
+      "enum_name": "Goose",
+      "slug": "goose",
+      "name": "Goose",
+      "doc": "Goose coding agent.",
+      "aliases": [],
+      "session_vars": [
+        {
+          "op": "nonblank",
+          "var": "AGENT_SESSION_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "Amp",
+      "slug": "amp",
+      "name": "Amp",
+      "doc": "Sourcegraph Amp.",
+      "aliases": [],
+      "session_vars": [
+        {
+          "op": "nonempty",
+          "var": "AMP_CURRENT_THREAD_ID"
+        },
+        {
+          "op": "nonempty",
+          "var": "AGENT_THREAD_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "Devin",
+      "slug": "devin",
+      "name": "Devin",
+      "doc": "Cognition Devin.",
+      "aliases": [],
+      "session_vars": []
+    },
+    {
+      "enum_name": "Replit",
+      "slug": "replit",
+      "name": "Replit",
+      "doc": "Replit Agent.",
+      "aliases": [],
+      "session_vars": []
+    },
+    {
+      "enum_name": "Antigravity",
+      "slug": "antigravity",
+      "name": "Antigravity",
+      "doc": "Google Antigravity.",
+      "aliases": [],
+      "session_vars": [
+        {
+          "op": "nonblank",
+          "var": "ANTIGRAVITY_TRAJECTORY_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "GitHubCopilot",
+      "slug": "github-copilot",
+      "name": "GitHub Copilot",
+      "doc": "GitHub Copilot (VS Code, CLI, App, Cloud).",
+      "aliases": [
+        "github-copilot-cli",
+        "github_copilot_vscode_agent",
+        "github_copilot_app_agent",
+        "github_copilot_cloud_agent"
+      ],
+      "session_vars": [
+        {
+          "op": "nonempty",
+          "var": "COPILOT_AGENT_SESSION_ID"
+        },
+        {
+          "op": "nonempty",
+          "var": "COPILOT_AGENT_JOB_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "Crush",
+      "slug": "crush",
+      "name": "Crush",
+      "doc": "Charm Crush CLI.",
+      "aliases": [],
+      "session_vars": [
+        {
+          "op": "nonblank",
+          "var": "CRUSH_SESSION_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "QwenCode",
+      "slug": "qwen-code",
+      "name": "Qwen Code",
+      "doc": "Alibaba Qwen Code CLI (Gemini CLI fork).",
+      "aliases": [
+        "qwen",
+        "qwencode"
+      ],
+      "session_vars": [
+        {
+          "op": "nonempty",
+          "var": "QWEN_CODE_SESSION_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "IflowCli",
+      "slug": "iflow-cli",
+      "name": "iFlow CLI",
+      "doc": "iFlow CLI.",
+      "aliases": [
+        "iflow"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "AmazonQCli",
+      "slug": "amazon-q-cli",
+      "name": "Amazon Q Developer CLI",
+      "doc": "Amazon Q Developer CLI.",
+      "aliases": [
+        "amazonq",
+        "amazon-q"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "RooCode",
+      "slug": "roo-code",
+      "name": "Roo Code",
+      "doc": "Roo Code.",
+      "aliases": [
+        "roo",
+        "roocode"
+      ],
+      "session_vars": [
+        {
+          "op": "nonempty",
+          "var": "ROO_CODE_TASK_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "Cowork",
+      "slug": "cowork",
+      "name": "Claude Cowork",
+      "doc": "Claude Code driven by Anthropic's Cowork desktop app.",
+      "aliases": [],
+      "session_vars": [
+        {
+          "op": "nonempty",
+          "var": "CLAUDE_CODE_SESSION_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "CodeBuddy",
+      "slug": "codebuddy",
+      "name": "CodeBuddy",
+      "doc": "Tencent CodeBuddy, a Claude Code derivative.",
+      "aliases": [],
+      "session_vars": [
+        {
+          "op": "nonempty",
+          "var": "CODEBUDDY_SESSION_ID"
+        },
+        {
+          "op": "nonempty",
+          "var": "CLAUDE_SESSION_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "GrokCli",
+      "slug": "grok-cli",
+      "name": "Grok CLI",
+      "doc": "Legacy Grok CLI identity, available through explicit generic aliases.",
+      "aliases": [
+        "grok"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "GrokBuild",
+      "slug": "grok-build",
+      "name": "Grok Build",
+      "doc": "xAI's official Grok Build.",
+      "aliases": [],
+      "session_vars": [
+        {
+          "op": "nonblank",
+          "var": "GROK_SESSION_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "DeepSeekHarness",
+      "slug": "deepseek-harness",
+      "name": "DeepSeek Harness",
+      "doc": "DeepSeek Harness (`dsh`).",
+      "aliases": [
+        "dsh"
+      ],
+      "session_vars": [
+        {
+          "op": "nonblank",
+          "var": "DSH_SESSION_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "Hermes",
+      "slug": "hermes-agent",
+      "name": "Hermes Agent",
+      "doc": "Nous Research Hermes Agent.",
+      "aliases": [
+        "hermes"
+      ],
+      "session_vars": [
+        {
+          "op": "nonblank",
+          "var": "HERMES_SESSION_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "OpenClaw",
+      "slug": "openclaw",
+      "name": "OpenClaw",
+      "doc": "OpenClaw.",
+      "aliases": [],
+      "session_vars": []
+    },
+    {
+      "enum_name": "KiloCode",
+      "slug": "kilo-code",
+      "name": "Kilo Code",
+      "doc": "Kilo Code CLI (OpenCode fork).",
+      "aliases": [
+        "kilo",
+        "kilocode"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "Junie",
+      "slug": "junie",
+      "name": "Junie",
+      "doc": "JetBrains Junie.",
+      "aliases": [],
+      "session_vars": []
+    },
+    {
+      "enum_name": "VTCode",
+      "slug": "vtcode",
+      "name": "VTCode",
+      "doc": "VTCode CLI.",
+      "aliases": [],
+      "session_vars": []
+    },
+    {
+      "enum_name": "Warp",
+      "slug": "warp",
+      "name": "Warp",
+      "doc": "Warp's agent mode (internally \"Oz\").",
+      "aliases": [
+        "oz"
+      ],
+      "session_vars": [
+        {
+          "op": "nonempty",
+          "var": "OZ_RUN_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "Pi",
+      "slug": "pi",
+      "name": "Pi",
+      "doc": "Pi coding agent.",
+      "aliases": [],
+      "session_vars": [
+        {
+          "op": "nonblank",
+          "var": "PI_SESSION_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "Kiro",
+      "slug": "kiro",
+      "name": "Kiro",
+      "doc": "AWS Kiro IDE / CLI.",
+      "aliases": [
+        "kiro-cli"
+      ],
+      "session_vars": [
+        {
+          "op": "nonblank",
+          "var": "KIRO_SESSION_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "Firebender",
+      "slug": "firebender",
+      "name": "Firebender",
+      "doc": "Firebender coding agent.",
+      "aliases": [],
+      "session_vars": []
+    },
+    {
+      "enum_name": "OpenHands",
+      "slug": "openhands",
+      "name": "OpenHands",
+      "doc": "OpenHands coding agent.",
+      "aliases": [],
+      "session_vars": []
+    },
+    {
+      "enum_name": "VeCli",
+      "slug": "vecli",
+      "name": "veCLI",
+      "doc": "Volcengine veCLI, a Gemini CLI fork.",
+      "aliases": [],
+      "session_vars": []
+    },
+    {
+      "enum_name": "V0",
+      "slug": "v0",
+      "name": "v0",
+      "doc": "Vercel v0.",
+      "aliases": [],
+      "session_vars": []
+    },
+    {
+      "enum_name": "Fx",
+      "slug": "fx",
+      "name": "fx",
+      "doc": "Vercel Labs `fx` coding agent CLI.",
+      "aliases": [
+        "vercel-fx"
+      ],
+      "session_vars": [
+        {
+          "op": "nonblank",
+          "var": "FX_SESSION_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "KimiCode",
+      "slug": "kimi-code",
+      "name": "Kimi Code",
+      "doc": "Moonshot AI Kimi Code CLI.",
+      "aliases": [
+        "kimi",
+        "kimi-cli"
+      ],
+      "session_vars": [
+        {
+          "op": "nonblank",
+          "var": "KIMI_CODE_SESSION_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "MistralVibe",
+      "slug": "mistral-vibe",
+      "name": "Mistral Vibe",
+      "doc": "Mistral AI Vibe CLI.",
+      "aliases": [
+        "vibe"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "LettaCode",
+      "slug": "letta-code",
+      "name": "Letta Code",
+      "doc": "Letta Code CLI.",
+      "aliases": [
+        "letta"
+      ],
+      "session_vars": [
+        {
+          "op": "nonblank",
+          "var": "LETTA_CONVERSATION_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "Autohand",
+      "slug": "autohand",
+      "name": "Autohand Code",
+      "doc": "Autohand Code CLI.",
+      "aliases": [
+        "autohand-code"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "MimoCode",
+      "slug": "mimo-code",
+      "name": "MiMo Code",
+      "doc": "Xiaomi MiMo Code (OpenCode fork).",
+      "aliases": [
+        "mimocode",
+        "mimo"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "QoderCli",
+      "slug": "qoder-cli",
+      "name": "Qoder CLI",
+      "doc": "Alibaba Qoder CLI.",
+      "aliases": [
+        "qoder",
+        "qodercli",
+        "qoder-cn-cli",
+        "qoder_cn_cli"
+      ],
+      "session_vars": [
+        {
+          "op": "nonblank",
+          "var": "QODER_SESSION_ID"
+        },
+        {
+          "op": "nonblank",
+          "var": "QODERCN_SESSION_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "MiniMaxCode",
+      "slug": "minimax-code",
+      "name": "MiniMax Code",
+      "doc": "MiniMax Code (Mavis).",
+      "aliases": [
+        "minimax",
+        "mcode",
+        "mavis"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "MuseCode",
+      "slug": "muse-code",
+      "name": "Muse Code",
+      "doc": "Meta Muse Code CLI (distinct from personal agent Meta Muse).",
+      "aliases": [
+        "musecode"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "ZCode",
+      "slug": "zcode",
+      "name": "ZCode",
+      "doc": "Z.AI ZCode.",
+      "aliases": [
+        "z-code"
+      ],
+      "session_vars": [
+        {
+          "op": "nonblank",
+          "var": "ZCODE_SESSION_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "Droid",
+      "slug": "droid",
+      "name": "Factory Droid",
+      "doc": "Factory Droid CLI.",
+      "aliases": [
+        "factory-droid",
+        "factory"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "OhMyPi",
+      "slug": "oh-my-pi",
+      "name": "Oh My Pi",
+      "doc": "Oh My Pi (`omp`, Pi fork).",
+      "aliases": [
+        "omp"
+      ],
+      "session_vars": [
+        {
+          "op": "nonblank",
+          "var": "PI_SESSION_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "Aider",
+      "slug": "aider",
+      "name": "Aider",
+      "doc": "Aider coding assistant.",
+      "aliases": [],
+      "session_vars": []
+    },
+    {
+      "enum_name": "Zed",
+      "slug": "zed",
+      "name": "Zed",
+      "doc": "Zed editor agent mode.",
+      "aliases": [
+        "zed-agent"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "CodeWhale",
+      "slug": "codewhale",
+      "name": "CodeWhale",
+      "doc": "CodeWhale coding agent.",
+      "aliases": [],
+      "session_vars": [
+        {
+          "op": "nonblank",
+          "var": "CODEWHALE_AGENT_THREAD_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "SandBaseHarness",
+      "slug": "sandbase-harness",
+      "name": "SandBase Harness",
+      "doc": "SandBase Harness.",
+      "aliases": [
+        "sandbase"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "ClawCode",
+      "slug": "claw-code",
+      "name": "Claw Code",
+      "doc": "Claw Code CLI (declaration-only via `AI_AGENT` / `AGENT`).",
+      "aliases": [
+        "claw"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "Reasonix",
+      "slug": "reasonix",
+      "name": "Reasonix",
+      "doc": "Reasonix CLI (declaration-only via `AI_AGENT` / `AGENT`).",
+      "aliases": [
+        "deepseek-reasonix"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "DeepAgents",
+      "slug": "deepagents",
+      "name": "Deep Agents",
+      "doc": "LangChain Deep Agents Code (declaration-only via `AI_AGENT` / `AGENT`).",
+      "aliases": [
+        "deep-agents",
+        "deep-agents-code"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "PrimeAgent",
+      "slug": "prime-agent",
+      "name": "Prime Agent",
+      "doc": "Prime Intellect Prime Agent (declaration-only via `AI_AGENT` / `AGENT`).",
+      "aliases": [],
+      "session_vars": []
+    },
+    {
+      "enum_name": "Jcode",
+      "slug": "jcode",
+      "name": "jcode",
+      "doc": "jcode CLI (declaration-only via `AI_AGENT` / `AGENT`).",
+      "aliases": [],
+      "session_vars": []
+    },
+    {
+      "enum_name": "Codebuff",
+      "slug": "codebuff",
+      "name": "Codebuff",
+      "doc": "Codebuff / Freebuff CLI (declaration-only via `AI_AGENT` / `AGENT`).",
+      "aliases": [
+        "freebuff"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "Hi",
+      "slug": "hi",
+      "name": "hi",
+      "doc": "PipeNetwork `hi` CLI (declaration-only via `AI_AGENT` / `AGENT`).",
+      "aliases": [],
+      "session_vars": []
+    },
+    {
+      "enum_name": "Nanobot",
+      "slug": "nanobot",
+      "name": "nanobot",
+      "doc": "HKUDS nanobot (declaration-only via `AI_AGENT` / `AGENT`).",
+      "aliases": [],
+      "session_vars": []
+    },
+    {
+      "enum_name": "ZeroClaw",
+      "slug": "zeroclaw",
+      "name": "ZeroClaw",
+      "doc": "ZeroClaw (declaration-only via `AI_AGENT` / `AGENT`).",
+      "aliases": [
+        "zero-claw"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "NanoClaw",
+      "slug": "nanoclaw",
+      "name": "NanoClaw",
+      "doc": "NanoClaw (declaration-only via `AI_AGENT` / `AGENT`).",
+      "aliases": [
+        "nano-claw"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "PicoClaw",
+      "slug": "picoclaw",
+      "name": "PicoClaw",
+      "doc": "PicoClaw (declaration-only via `AI_AGENT` / `AGENT`).",
+      "aliases": [
+        "pico-claw"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "IronClaw",
+      "slug": "ironclaw",
+      "name": "IronClaw",
+      "doc": "IronClaw (declaration-only via `AI_AGENT` / `AGENT`).",
+      "aliases": [
+        "iron-claw"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "GrokBot",
+      "slug": "grok-bot",
+      "name": "Grok Bot",
+      "doc": "xAI Grok Bot (distinct from Grok Build and legacy Grok CLI).",
+      "aliases": [
+        "grokbot"
+      ],
+      "session_vars": [
+        {
+          "op": "nonblank",
+          "var": "CURSOR_CONVERSATION_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "QwenWork",
+      "slug": "qwenwork",
+      "name": "QwenWork",
+      "doc": "Alibaba QwenWork.",
+      "aliases": [
+        "qwen-work"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "WorkBuddy",
+      "slug": "workbuddy",
+      "name": "WorkBuddy",
+      "doc": "Tencent WorkBuddy.",
+      "aliases": [
+        "work-buddy"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "Muse",
+      "slug": "muse",
+      "name": "Muse",
+      "doc": "Meta personal agent Muse (codename Hatch; distinct from Muse Code).",
+      "aliases": [
+        "muse-agent"
+      ],
+      "session_vars": [
+        {
+          "op": "nonblank",
+          "var": "JARVIS_SESSION_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "Cue",
+      "slug": "cue",
+      "name": "Cue",
+      "doc": "Manus desktop / personal agent Cue.",
+      "aliases": [],
+      "session_vars": []
+    },
+    {
+      "enum_name": "Manus",
+      "slug": "manus",
+      "name": "Manus",
+      "doc": "Manus agent harness.",
+      "aliases": [],
+      "session_vars": []
+    },
+    {
+      "enum_name": "DoubaoWork",
+      "slug": "doubao-work",
+      "name": "Doubao Work",
+      "doc": "ByteDance Doubao Work.",
+      "aliases": [
+        "doubaowork"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "FrontierAgent",
+      "slug": "frontier-agent",
+      "name": "Frontier Agent",
+      "doc": "Apodex Frontier Agent.",
+      "aliases": [
+        "apodex"
+      ],
+      "session_vars": [
+        {
+          "op": "nonblank",
+          "var": "APODEX_SESSION_ID"
+        }
+      ]
+    },
+    {
+      "enum_name": "Instinct",
+      "slug": "instinct",
+      "name": "Instinct",
+      "doc": "Instinct cloud agent harness.",
+      "aliases": [],
+      "session_vars": []
+    },
+    {
+      "enum_name": "Today",
+      "slug": "today",
+      "name": "Today",
+      "doc": "Today task-command sandbox harness.",
+      "aliases": [],
+      "session_vars": []
+    },
+    {
+      "enum_name": "GeminiTasks",
+      "slug": "gemini-tasks",
+      "name": "Tasks in Gemini",
+      "doc": "Google Tasks in Gemini desktop app.",
+      "aliases": [
+        "gemini-spark"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "Jules",
+      "slug": "jules",
+      "name": "Jules",
+      "doc": "Google Jules cloud coding VM.",
+      "aliases": [
+        "google-jules"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "Windsurf",
+      "slug": "windsurf",
+      "name": "Windsurf",
+      "doc": "Windsurf Cascade terminal.",
+      "aliases": [
+        "cascade"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "AstrBot",
+      "slug": "astrbot",
+      "name": "AstrBot",
+      "doc": "AstrBot CLI.",
+      "aliases": [],
+      "session_vars": []
+    }
+  ],
+  "rules": [
+    {
+      "agent": "grok-bot",
+      "predicate": {
+        "op": "nonblank",
+        "var": "SAND_AGENT"
+      },
+      "comment": "Grok Bot sets CURSOR_AGENT=1 in both local and cloud shells, so all of its signals precede any Cursor / Cursor CLI rule."
+    },
+    {
+      "agent": "grok-bot",
+      "predicate": {
+        "op": "nonblank",
+        "var": "SAND_BOX_BOOT_ID"
+      }
+    },
+    {
+      "agent": "grok-bot",
+      "predicate": {
+        "op": "nonblank",
+        "var": "SAND_BOX_STORE_ID"
+      }
+    },
+    {
+      "agent": "grok-bot",
+      "predicate": {
+        "op": "all",
+        "predicates": [
+          {
+            "op": "nonblank",
+            "var": "SAND_MANIFEST_V2"
+          },
+          {
+            "op": "nonblank",
+            "var": "CURSOR_AGENT"
+          },
+          {
+            "op": "nonblank",
+            "var": "SAND_SUPERVISOR_ENABLED"
+          }
+        ]
+      }
+    },
+    {
+      "agent": "amp",
+      "predicate": {
+        "op": "nonempty",
+        "var": "AMP_CURRENT_THREAD_ID"
+      },
+      "comment": "Amp sets CLAUDECODE=1 for compatibility, so its own marker precedes Claude Code."
+    },
+    {
+      "agent": "workbuddy",
+      "predicate": {
+        "op": "nonblank",
+        "var": "WORKBUDDY_APPLICATION_NAME"
+      },
+      "comment": "WorkBuddy embeds CodeBuddy Lite (which mirrors CLAUDE_* vars), so it precedes both CodeBuddy and Claude Code."
+    },
+    {
+      "agent": "workbuddy",
+      "predicate": {
+        "op": "nonblank",
+        "var": "WORKBUDDY_APP_NAME"
+      }
+    },
+    {
+      "agent": "codebuddy",
+      "predicate": {
+        "op": "nonempty",
+        "var": "CODEBUDDY"
+      },
+      "comment": "CodeBuddy is a Claude Code derivative that mirrors CLAUDE_* vars."
+    },
+    {
+      "agent": "codebuddy",
+      "predicate": {
+        "op": "nonempty",
+        "var": "CODEBUDDY_SESSION_ID"
+      }
+    },
+    {
+      "agent": "codebuddy",
+      "predicate": {
+        "op": "nonempty",
+        "var": "CODEBUDDY_PROJECT_DIR"
+      }
+    },
+    {
+      "agent": "qwenwork",
+      "predicate": {
+        "op": "nonblank",
+        "var": "QODER_WORK_INTEGRATION_PRODUCT"
+      },
+      "comment": "QwenWork builds on the Qoder Agent SDK (and can carry Qoder/Qwen vars), so it precedes both Qoder CLI and Qwen Code."
+    },
+    {
+      "agent": "qwenwork",
+      "predicate": {
+        "op": "nonblank",
+        "var": "QODERWORK_EXECUTION_ENV"
+      }
+    },
+    {
+      "agent": "qoder-cli",
+      "predicate": {
+        "op": "nonblank",
+        "var": "QODER_CLI"
+      },
+      "comment": "Qoder CLI injects CLAUDECODE=1, so it precedes Claude Code."
+    },
+    {
+      "agent": "qoder-cli",
+      "predicate": {
+        "op": "nonblank",
+        "var": "QODERCN_CLI"
+      }
+    },
+    {
+      "agent": "qoder-cli",
+      "predicate": {
+        "op": "nonblank",
+        "var": "QODER_AGENT"
+      }
+    },
+    {
+      "agent": "qoder-cli",
+      "predicate": {
+        "op": "nonblank",
+        "var": "QODER_PROJECT_DIR"
+      }
+    },
+    {
+      "agent": "qoder-cli",
+      "predicate": {
+        "op": "nonblank",
+        "var": "QODER_PLUGIN_ROOT"
+      }
+    },
+    {
+      "agent": "qoder-cli",
+      "predicate": {
+        "op": "nonblank",
+        "var": "QODER_PLUGIN_DATA"
+      }
+    },
+    {
+      "agent": "zcode",
+      "predicate": {
+        "op": "nonblank",
+        "var": "ZCODE_SESSION_ID"
+      },
+      "comment": "ZCode's bash tool dual-writes CLAUDE_CODE_SESSION_ID, so it precedes Claude Code."
+    },
+    {
+      "agent": "zcode",
+      "predicate": {
+        "op": "nonblank",
+        "var": "ZCODE_PROJECT_DIR"
+      }
+    },
+    {
+      "agent": "zcode",
+      "predicate": {
+        "op": "nonblank",
+        "var": "ZCODE_RUNTIME_ENV"
+      }
+    },
+    {
+      "agent": "zcode",
+      "predicate": {
+        "op": "nonblank",
+        "var": "ZCODE_APP_VERSION"
+      }
+    },
+    {
+      "agent": "droid",
+      "predicate": {
+        "op": "nonblank",
+        "var": "DROID_CLI"
+      },
+      "comment": "Factory Droid mirrors CLAUDE_* hook vars, so it precedes Claude Code."
+    },
+    {
+      "agent": "droid",
+      "predicate": {
+        "op": "nonblank",
+        "var": "FACTORY_PROJECT_DIR"
+      }
+    },
+    {
+      "agent": "droid",
+      "predicate": {
+        "op": "nonblank",
+        "var": "DROID_PROJECT_DIR"
+      }
+    },
+    {
+      "agent": "droid",
+      "predicate": {
+        "op": "nonblank",
+        "var": "DROID_PLUGIN_ROOT"
+      }
+    },
+    {
+      "agent": "droid",
+      "predicate": {
+        "op": "nonblank",
+        "var": "DROID_PLUGIN_DATA"
+      }
+    },
+    {
+      "agent": "muse-code",
+      "predicate": {
+        "op": "nonblank",
+        "var": "MUSE_RELEASE_INFO"
+      },
+      "comment": "Meta Muse Code (coding CLI, distinct from personal agent Meta Muse)."
+    },
+    {
+      "agent": "cowork",
+      "predicate": {
+        "op": "nonempty",
+        "var": "CLAUDE_CODE_IS_COWORK"
+      }
+    },
+    {
+      "agent": "claude-code",
+      "predicate": {
+        "op": "exact",
+        "var": "CLAUDE_CODE_CHILD_SESSION",
+        "value": "1"
+      }
+    },
+    {
+      "agent": "claude-code",
+      "predicate": {
+        "op": "nonempty",
+        "var": "CLAUDECODE"
+      }
+    },
+    {
+      "agent": "claude-code",
+      "predicate": {
+        "op": "nonempty",
+        "var": "CLAUDE_CODE_ENTRYPOINT"
+      }
+    },
+    {
+      "agent": "claude-code",
+      "predicate": {
+        "op": "nonempty",
+        "var": "CLAUDE_CODE_SESSION_ID"
+      }
+    },
+    {
+      "agent": "claude-code",
+      "predicate": {
+        "op": "nonempty",
+        "var": "CLAUDE_CODE_EXECPATH"
+      }
+    },
+    {
+      "agent": "cursor-cli",
+      "predicate": {
+        "op": "trimmed_exact",
+        "var": "CURSOR_EXTENSION_HOST_ROLE",
+        "value": "agent-exec"
+      },
+      "comment": "Cursor CLI signals outrank generic CURSOR_AGENT, which is set by both the CLI and the IDE's agent terminals."
+    },
+    {
+      "agent": "cursor-cli",
+      "predicate": {
+        "op": "nonempty",
+        "var": "CURSOR_SANDBOX"
+      }
+    },
+    {
+      "agent": "cursor",
+      "predicate": {
+        "op": "nonempty",
+        "var": "CURSOR_AGENT"
+      }
+    },
+    {
+      "agent": "qwen-code",
+      "predicate": {
+        "op": "nonempty",
+        "var": "QWEN_CODE"
+      },
+      "comment": "Qwen Code and veCLI are Gemini CLI forks (both inherit GEMINI_CLI=1)."
+    },
+    {
+      "agent": "vecli",
+      "predicate": {
+        "op": "nonempty",
+        "var": "VECLI_SANDBOX"
+      }
+    },
+    {
+      "agent": "vecli",
+      "predicate": {
+        "op": "nonempty",
+        "var": "VECLI_DIR"
+      }
+    },
+    {
+      "agent": "gemini-cli",
+      "predicate": {
+        "op": "nonempty",
+        "var": "GEMINI_CLI"
+      }
+    },
+    {
+      "agent": "codex",
+      "predicate": {
+        "op": "nonempty",
+        "var": "CODEX_THREAD_ID"
+      }
+    },
+    {
+      "agent": "codex",
+      "predicate": {
+        "op": "nonempty",
+        "var": "CODEX_SANDBOX"
+      }
+    },
+    {
+      "agent": "codex",
+      "predicate": {
+        "op": "nonempty",
+        "var": "CODEX_SANDBOX_NETWORK_DISABLED"
+      }
+    },
+    {
+      "agent": "codex",
+      "predicate": {
+        "op": "nonempty",
+        "var": "CODEX_CI"
+      }
+    },
+    {
+      "agent": "codex",
+      "predicate": {
+        "op": "nonblank",
+        "var": "CODEX_SESSION_ID"
+      }
+    },
+    {
+      "agent": "antigravity",
+      "predicate": {
+        "op": "nonempty",
+        "var": "ANTIGRAVITY_AGENT"
+      }
+    },
+    {
+      "agent": "antigravity",
+      "predicate": {
+        "op": "nonempty",
+        "var": "ANTIGRAVITY_PROJECT_ID"
+      }
+    },
+    {
+      "agent": "antigravity",
+      "predicate": {
+        "op": "nonblank",
+        "var": "ANTIGRAVITY_CLI_ALIAS"
+      }
+    },
+    {
+      "agent": "augment",
+      "predicate": {
+        "op": "nonempty",
+        "var": "AUGMENT_AGENT"
+      }
+    },
+    {
+      "agent": "cline",
+      "predicate": {
+        "op": "nonempty",
+        "var": "CLINE_ACTIVE"
+      }
+    },
+    {
+      "agent": "cline",
+      "predicate": {
+        "op": "nonempty",
+        "var": "CLINE_TASK_ID"
+      }
+    },
+    {
+      "agent": "roo-code",
+      "predicate": {
+        "op": "nonempty",
+        "var": "ROO_CODE_TASK_ID"
+      },
+      "comment": "Roo Code sets no dedicated marker in its own source; these are signals observed in third-party detectors and CLI runtimes."
+    },
+    {
+      "agent": "roo-code",
+      "predicate": {
+        "op": "nonblank",
+        "var": "ROO_ACTIVE"
+      }
+    },
+    {
+      "agent": "roo-code",
+      "predicate": {
+        "op": "nonblank",
+        "var": "ROO_CLI_RUNTIME"
+      }
+    },
+    {
+      "agent": "crush",
+      "predicate": {
+        "op": "nonempty",
+        "var": "CRUSH"
+      }
+    },
+    {
+      "agent": "iflow-cli",
+      "predicate": {
+        "op": "nonempty",
+        "var": "IFLOW_CLI"
+      }
+    },
+    {
+      "agent": "grok-build",
+      "predicate": {
+        "op": "nonblank",
+        "var": "GROK_SESSION_ID"
+      }
+    },
+    {
+      "agent": "warp",
+      "predicate": {
+        "op": "nonempty",
+        "var": "OZ_RUN_ID"
+      }
+    },
+    {
+      "agent": "minimax-code",
+      "predicate": {
+        "op": "nonblank",
+        "var": "MAVIS_SESSION_TRANSFER_CLIENT"
+      },
+      "comment": "MiniMax Code vendors pi-mono and previously embedded OpenCode."
+    },
+    {
+      "agent": "oh-my-pi",
+      "predicate": {
+        "op": "nonblank",
+        "var": "OMP_BASH_SESSION"
+      },
+      "comment": "Oh My Pi is a Pi fork that exports PI_SESSION_ID."
+    },
+    {
+      "agent": "oh-my-pi",
+      "predicate": {
+        "op": "nonblank",
+        "var": "PI_TOOL_CALL_ID"
+      }
+    },
+    {
+      "agent": "pi",
+      "predicate": {
+        "op": "nonempty",
+        "var": "PI_CODING_AGENT"
+      }
+    },
+    {
+      "agent": "pi",
+      "predicate": {
+        "op": "nonblank",
+        "var": "PI_SESSION_ID"
+      }
+    },
+    {
+      "agent": "kiro",
+      "predicate": {
+        "op": "nonempty",
+        "var": "KIRO_AGENT_PATH"
+      },
+      "comment": "Explicit KIRO_AGENT_PATH precedes Kiro's un-namespaced FIFO pair fallback."
+    },
+    {
+      "agent": "kiro",
+      "predicate": {
+        "op": "all",
+        "predicates": [
+          {
+            "op": "nonempty",
+            "var": "AGENT_CONTEXT_OUT"
+          },
+          {
+            "op": "nonempty",
+            "var": "AGENT_DISPLAY_OUT"
+          }
+        ]
+      }
+    },
+    {
+      "agent": "firebender",
+      "predicate": {
+        "op": "nonempty",
+        "var": "FIREBENDER_TERMINAL"
+      }
+    },
+    {
+      "agent": "amazon-q-cli",
+      "predicate": {
+        "op": "contains",
+        "var": "AWS_EXECUTION_ENV",
+        "value": "AmazonQ-For-CLI"
+      },
+      "comment": "Amazon Q Developer CLI appends itself to AWS_EXECUTION_ENV."
+    },
+    {
+      "agent": "openhands",
+      "predicate": {
+        "op": "contains",
+        "var": "PS1",
+        "value": "###PS1JSON###"
+      },
+      "comment": "OpenHands wraps terminal prompts in JSON metadata markers."
+    },
+    {
+      "agent": "openhands",
+      "predicate": {
+        "op": "contains",
+        "var": "PROMPT_COMMAND",
+        "value": "###PS1JSON###"
+      }
+    },
+    {
+      "agent": "kilo-code",
+      "predicate": {
+        "op": "exact",
+        "var": "KILO",
+        "value": "1"
+      },
+      "comment": "Kilo and MiMo Code are OpenCode forks, so their markers win."
+    },
+    {
+      "agent": "mimo-code",
+      "predicate": {
+        "op": "exact",
+        "var": "MIMOCODE",
+        "value": "1"
+      }
+    },
+    {
+      "agent": "mimo-code",
+      "predicate": {
+        "op": "nonblank",
+        "var": "MIMOCODE_PID"
+      }
+    },
+    {
+      "agent": "opencode",
+      "predicate": {
+        "op": "nonempty",
+        "var": "OPENCODE"
+      },
+      "comment": "OpenCode's env markers may fail to propagate to spawned shells (it is Bun-compiled, and Bun doesn't forward runtime process.env mutations), hence the wide net. OpenCode v2 also sets OPENCODE_SESSION_ID."
+    },
+    {
+      "agent": "opencode",
+      "predicate": {
+        "op": "nonblank",
+        "var": "OPENCODE_SESSION_ID"
+      }
+    },
+    {
+      "agent": "opencode",
+      "predicate": {
+        "op": "nonempty",
+        "var": "OPENCODE_PID"
+      }
+    },
+    {
+      "agent": "opencode",
+      "predicate": {
+        "op": "nonempty",
+        "var": "OPENCODE_BIN_PATH"
+      }
+    },
+    {
+      "agent": "opencode",
+      "predicate": {
+        "op": "nonempty",
+        "var": "OPENCODE_SERVER"
+      }
+    },
+    {
+      "agent": "opencode",
+      "predicate": {
+        "op": "nonempty",
+        "var": "OPENCODE_APP_INFO"
+      }
+    },
+    {
+      "agent": "opencode",
+      "predicate": {
+        "op": "nonempty",
+        "var": "OPENCODE_MODES"
+      }
+    },
+    {
+      "agent": "opencode",
+      "predicate": {
+        "op": "nonempty",
+        "var": "OPENCODE_CLIENT"
+      },
+      "comment": "No longer set in plain CLI/TUI use (only acp/desktop embeddings)."
+    },
+    {
+      "agent": "trae",
+      "predicate": {
+        "op": "nonempty",
+        "var": "TRAE_AI_SHELL_ID"
+      }
+    },
+    {
+      "agent": "goose",
+      "predicate": {
+        "op": "nonempty",
+        "var": "GOOSE_TERMINAL"
+      }
+    },
+    {
+      "agent": "github-copilot",
+      "predicate": {
+        "op": "nonempty",
+        "var": "COPILOT_AGENT_SESSION_ID"
+      }
+    },
+    {
+      "agent": "github-copilot",
+      "predicate": {
+        "op": "nonempty",
+        "var": "COPILOT_AGENT"
+      },
+      "comment": "VS Code Copilot agent-mode terminals (kept alongside AI_AGENT)."
+    },
+    {
+      "agent": "github-copilot",
+      "predicate": {
+        "op": "nonempty",
+        "var": "COPILOT_CLI"
+      },
+      "comment": "Copilot CLI and the Actions-based cloud coding agent."
+    },
+    {
+      "agent": "github-copilot",
+      "predicate": {
+        "op": "nonempty",
+        "var": "COPILOT_AGENT_JOB_ID"
+      }
+    },
+    {
+      "agent": "deepseek-harness",
+      "predicate": {
+        "op": "exact",
+        "var": "DSH_SHELL",
+        "value": "1"
+      }
+    },
+    {
+      "agent": "hermes-agent",
+      "predicate": {
+        "op": "exact",
+        "var": "HERMES_AGENT",
+        "value": "true"
+      },
+      "comment": "The session ID fallback supports older Hermes versions."
+    },
+    {
+      "agent": "hermes-agent",
+      "predicate": {
+        "op": "nonblank",
+        "var": "HERMES_SESSION_ID"
+      }
+    },
+    {
+      "agent": "openclaw",
+      "predicate": {
+        "op": "exact",
+        "var": "OPENCLAW_SHELL",
+        "value": "exec"
+      }
+    },
+    {
+      "agent": "junie",
+      "predicate": {
+        "op": "nonblank",
+        "var": "JUNIE_SHIM_PATH"
+      }
+    },
+    {
+      "agent": "vtcode",
+      "predicate": {
+        "op": "exact",
+        "var": "VTCODE",
+        "value": "1"
+      }
+    },
+    {
+      "agent": "kimi-code",
+      "predicate": {
+        "op": "nonblank",
+        "var": "KIMI_CODE_SESSION_ID"
+      }
+    },
+    {
+      "agent": "mistral-vibe",
+      "predicate": {
+        "op": "exact",
+        "var": "VIBE_SESSION",
+        "value": "1"
+      }
+    },
+    {
+      "agent": "letta-code",
+      "predicate": {
+        "op": "nonblank",
+        "var": "LETTA_AGENT_ID"
+      }
+    },
+    {
+      "agent": "letta-code",
+      "predicate": {
+        "op": "nonblank",
+        "var": "LETTA_CONVERSATION_ID"
+      }
+    },
+    {
+      "agent": "autohand",
+      "predicate": {
+        "op": "exact",
+        "var": "AUTOHAND_CLI",
+        "value": "1"
+      }
+    },
+    {
+      "agent": "fx",
+      "predicate": {
+        "op": "nonblank",
+        "var": "FX_SESSION_ID"
+      }
+    },
+    {
+      "agent": "fx",
+      "predicate": {
+        "op": "nonblank",
+        "var": "FX_AGENT"
+      }
+    },
+    {
+      "agent": "fx",
+      "predicate": {
+        "op": "nonblank",
+        "var": "FX_PARENT_SESSION_ID"
+      }
+    },
+    {
+      "agent": "fx",
+      "predicate": {
+        "op": "nonblank",
+        "var": "FX_BIN"
+      }
+    },
+    {
+      "agent": "aider",
+      "predicate": {
+        "op": "exact",
+        "var": "OR_APP_NAME",
+        "value": "Aider"
+      }
+    },
+    {
+      "agent": "codewhale",
+      "predicate": {
+        "op": "nonblank",
+        "var": "CODEWHALE_AGENT_PROJECT"
+      }
+    },
+    {
+      "agent": "codewhale",
+      "predicate": {
+        "op": "nonblank",
+        "var": "CODEWHALE_AGENT_POSTURE"
+      }
+    },
+    {
+      "agent": "codewhale",
+      "predicate": {
+        "op": "nonblank",
+        "var": "CODEWHALE_AGENT_THREAD_ID"
+      }
+    },
+    {
+      "agent": "codewhale",
+      "predicate": {
+        "op": "nonblank",
+        "var": "CODEWHALE_AGENT_TOOL_CALL_ID"
+      }
+    },
+    {
+      "agent": "frontier-agent",
+      "predicate": {
+        "op": "nonblank",
+        "var": "APODEX_SESSION_ID"
+      }
+    },
+    {
+      "agent": "windsurf",
+      "predicate": {
+        "op": "nonblank",
+        "var": "WINDSURF_CASCADE_TERMINAL"
+      }
+    },
+    {
+      "agent": "astrbot",
+      "predicate": {
+        "op": "nonblank",
+        "var": "ASTRBOT_CLI"
+      }
+    },
+    {
+      "agent": "muse",
+      "predicate": {
+        "op": "nonblank",
+        "var": "JARVIS_IS_ASSIGNED"
+      },
+      "comment": "Meta personal agent Muse (codename Hatch; distinct from Muse Code)."
+    },
+    {
+      "agent": "muse",
+      "predicate": {
+        "op": "nonblank",
+        "var": "JARVIS_TOOL_CALL_ID"
+      }
+    },
+    {
+      "agent": "muse",
+      "predicate": {
+        "op": "nonblank",
+        "var": "JARVIS_HATCHLING_ID"
+      }
+    },
+    {
+      "agent": "muse",
+      "predicate": {
+        "op": "nonblank",
+        "var": "HATCH_API_SOCKET"
+      }
+    },
+    {
+      "agent": "cue",
+      "predicate": {
+        "op": "nonblank",
+        "var": "MANUS_LONG_DESKTOP_WORKER"
+      },
+      "comment": "Cue (Manus desktop app) precedes Manus."
+    },
+    {
+      "agent": "cue",
+      "predicate": {
+        "op": "nonblank",
+        "var": "MANUS_OPERATOR_PLATFORM"
+      }
+    },
+    {
+      "agent": "manus",
+      "predicate": {
+        "op": "nonblank",
+        "var": "MANUS_ADDON_RUNTIME_SPEC_PATH"
+      }
+    },
+    {
+      "agent": "manus",
+      "predicate": {
+        "op": "nonblank",
+        "var": "MANUS_ADDON_RUNTIME_SPECS_REVISION"
+      }
+    },
+    {
+      "agent": "doubao-work",
+      "predicate": {
+        "op": "nonblank",
+        "var": "DOUBAO_OFFICE_AGENT_NAME"
+      }
+    },
+    {
+      "agent": "cursor",
+      "predicate": {
+        "op": "all",
+        "predicates": [
+          {
+            "op": "nonempty",
+            "var": "CURSOR_TRACE_ID"
+          },
+          {
+            "op": "exact",
+            "var": "PAGER",
+            "value": "head -n 10000 | cat"
+          }
+        ]
+      },
+      "comment": "Legacy pre-v3.7 Cursor fallback: older Cursor builds set CURSOR_TRACE_ID in every integrated terminal, distinguished by its agent-mode PAGER."
+    },
+    {
+      "agent": "devin",
+      "predicate": {
+        "op": "nonblank",
+        "var": "DEVIN_DIR"
+      },
+      "comment": "Outer sandbox / VM / terminal fallbacks stay at the end so any explicit coding CLI invoked inside them retains its own identity."
+    },
+    {
+      "agent": "devin",
+      "predicate": {
+        "op": "nonblank",
+        "var": "DEVIN_DISABLE_HISTEXPAND"
+      }
+    },
+    {
+      "agent": "instinct",
+      "predicate": {
+        "op": "nonblank",
+        "var": "INSTINCT_OUTER_TOOL_USE_ID"
+      }
+    },
+    {
+      "agent": "instinct",
+      "predicate": {
+        "op": "nonblank",
+        "var": "INSTINCT_OUTER_TOOL_USE_STARTED_AT"
+      }
+    },
+    {
+      "agent": "instinct",
+      "predicate": {
+        "op": "nonblank",
+        "var": "INSTINCT_OUTER_TOOL_USE_TIMEOUT_SECONDS"
+      }
+    },
+    {
+      "agent": "today",
+      "predicate": {
+        "op": "nonblank",
+        "var": "TODAY_ENV"
+      }
+    },
+    {
+      "agent": "gemini-tasks",
+      "predicate": {
+        "op": "nonblank",
+        "var": "GEMINI_WORKSPACE_DIR"
+      }
+    },
+    {
+      "agent": "jules",
+      "predicate": {
+        "op": "all",
+        "predicates": [
+          {
+            "op": "exact",
+            "var": "USER",
+            "value": "swebot"
+          },
+          {
+            "op": "exact",
+            "var": "HOME",
+            "value": "/home/jules"
+          }
+        ]
+      },
+      "comment": "Google Jules runs as `swebot` with `HOME=/home/jules`."
+    },
+    {
+      "agent": "zed",
+      "predicate": {
+        "op": "all",
+        "predicates": [
+          {
+            "op": "exact",
+            "var": "TERM_PROGRAM",
+            "value": "zed"
+          },
+          {
+            "op": "exact",
+            "var": "PAGER",
+            "value": ""
+          },
+          {
+            "op": "exact",
+            "var": "GIT_PAGER",
+            "value": "cat"
+          }
+        ]
+      },
+      "comment": "Zed's ACP agent terminals disable pagers with PAGER=\"\" and GIT_PAGER=\"cat\" inside a Zed terminal. Checked after all CLIs because external ACP agents launched by Zed also receive these vars."
+    },
+    {
+      "agent": "zed",
+      "predicate": {
+        "op": "all",
+        "predicates": [
+          {
+            "op": "exact",
+            "var": "ZED_TERM",
+            "value": "true"
+          },
+          {
+            "op": "exact",
+            "var": "PAGER",
+            "value": ""
+          },
+          {
+            "op": "exact",
+            "var": "GIT_PAGER",
+            "value": "cat"
+          }
+        ]
+      }
+    }
+  ],
+  "file_signals": [
+    {
+      "path": "/opt/.devin",
+      "agent": "devin"
+    }
+  ],
+  "refinements": [
+    {
+      "from": "claude-code",
+      "to": "cowork",
+      "predicate": {
+        "op": "nonempty",
+        "var": "CLAUDE_CODE_IS_COWORK"
+      }
+    }
+  ],
+  "near_misses": [
+    {
+      "when": {
+        "op": "nonempty",
+        "var": "CURSOR_TRACE_ID"
+      },
+      "unless": {
+        "op": "exact",
+        "var": "PAGER",
+        "value": "head -n 10000 | cat"
+      },
+      "reason": "present without legacy Cursor agent PAGER override"
+    },
+    {
+      "when": {
+        "op": "nonempty",
+        "var": "CURSOR_EXTENSION_HOST_ROLE"
+      },
+      "unless": {
+        "op": "trimmed_exact",
+        "var": "CURSOR_EXTENSION_HOST_ROLE",
+        "value": "agent-exec"
+      },
+      "reason": "role is not 'agent-exec'"
+    },
+    {
+      "when": {
+        "op": "nonempty",
+        "var": "AGENT_CONTEXT_OUT"
+      },
+      "unless": {
+        "op": "nonempty",
+        "var": "AGENT_DISPLAY_OUT"
+      },
+      "reason": "missing companion AGENT_DISPLAY_OUT FIFO var"
+    },
+    {
+      "when": {
+        "op": "nonempty",
+        "var": "AGENT_DISPLAY_OUT"
+      },
+      "unless": {
+        "op": "nonempty",
+        "var": "AGENT_CONTEXT_OUT"
+      },
+      "reason": "missing companion AGENT_CONTEXT_OUT FIFO var"
+    },
+    {
+      "when": {
+        "op": "exact",
+        "var": "ZED_TERM",
+        "value": "true"
+      },
+      "unless": {
+        "op": "all",
+        "predicates": [
+          {
+            "op": "exact",
+            "var": "PAGER",
+            "value": ""
+          },
+          {
+            "op": "exact",
+            "var": "GIT_PAGER",
+            "value": "cat"
+          }
+        ]
+      },
+      "reason": "ambient Zed terminal without ACP agent pager overrides"
+    },
+    {
+      "when": {
+        "op": "nonblank",
+        "var": "OPENCLAW_SHELL"
+      },
+      "unless": {
+        "op": "exact",
+        "var": "OPENCLAW_SHELL",
+        "value": "exec"
+      },
+      "reason": "OpenClaw shell mode is not 'exec'"
+    }
+  ],
+  "scrub": {
+    "shared_ambient_vars": [
+      "HOME",
+      "USER",
+      "TERM_PROGRAM",
+      "PAGER",
+      "GIT_PAGER",
+      "PS1",
+      "PROMPT_COMMAND",
+      "AWS_EXECUTION_ENV",
+      "OR_APP_NAME"
+    ],
+    "conditional_removals": [
+      {
+        "var": "PS1",
+        "predicate": {
+          "op": "contains",
+          "var": "PS1",
+          "value": "###PS1JSON###"
+        }
+      },
+      {
+        "var": "PROMPT_COMMAND",
+        "predicate": {
+          "op": "contains",
+          "var": "PROMPT_COMMAND",
+          "value": "###PS1JSON###"
+        }
+      },
+      {
+        "var": "AWS_EXECUTION_ENV",
+        "predicate": {
+          "op": "contains",
+          "var": "AWS_EXECUTION_ENV",
+          "value": "AmazonQ-For-CLI"
+        }
+      },
+      {
+        "var": "OR_APP_NAME",
+        "predicate": {
+          "op": "exact",
+          "var": "OR_APP_NAME",
+          "value": "Aider"
+        }
+      },
+      {
+        "var": "PAGER",
+        "predicate": {
+          "op": "exact",
+          "var": "PAGER",
+          "value": "head -n 10000 | cat"
+        }
+      },
+      {
+        "var": "PAGER",
+        "predicate": {
+          "op": "exact",
+          "var": "PAGER",
+          "value": ""
+        }
+      }
+    ]
+  }
+}

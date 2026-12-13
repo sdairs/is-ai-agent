@@ -88,9 +88,10 @@ class EvidenceTests(unittest.TestCase):
             run.validate_probe({**probe, "generic_markers": {"AGENT": "sentinel-secret", "AI_AGENT": None}}, "new")
 
     def test_opencode_completion_is_correlated_to_command_and_output(self):
+        tool = run.HARNESS["opencode"]["tool"]
         def events(status="completed", command="probe", output='{"agent":"opencode"}', reason="stop"):
             return "\n".join(json.dumps(e) for e in [
-                {"type": "tool_use", "part": {"tool": "bash", "state": {
+                {"type": "tool_use", "part": {"tool": tool, "state": {
                     "status": status, "input": {"command": command}, "output": output}}},
                 {"type": "step_finish", "part": {"reason": reason}},
             ])
@@ -210,6 +211,18 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(gateway.Handler.evidence["calls"], [])
         self.assertEqual(gateway.Handler.evidence["final_responses"], 1)
 
+    def test_cline_yolo_finishes_with_advertised_submit_and_exit(self):
+        handler = self.handler({"messages": [{"role": "tool", "tool_call_id": "callprobe", "content": "probe output"}],
+            "tools": [{"function": {"name": "submit_and_exit", "parameters": {
+                "properties": {"summary": {"type": "string"}, "verified": {"type": "boolean"}}}}}]})
+        handler.do_POST()
+        response = json.loads(handler.wfile.getvalue())["choices"][0]
+        call = response["message"]["tool_calls"][0]["function"]
+        self.assertEqual(call["name"], "submit_and_exit")
+        self.assertEqual(json.loads(call["arguments"]), {"summary": "Probe command completed.", "verified": True})
+        self.assertEqual(gateway.Handler.evidence["calls"], [])
+        self.assertEqual(gateway.Handler.evidence["final_responses"], 1)
+
 
 class ProviderEvidenceTests(unittest.TestCase):
     def test_only_correlated_successful_shell_output_passes(self):
@@ -305,6 +318,11 @@ class GatewayHTTPTests(unittest.TestCase):
         response = json.loads(self.post("/v1/chat/completions", body))
         call = response["choices"][0]["message"]["tool_calls"][0]
         self.assertEqual(json.loads(call["function"]["arguments"]), {"commands": [command]})
+
+    def test_models_endpoint_advertises_probe_model(self):
+        with urllib.request.urlopen(self.base + "/v1/models", timeout=2) as response:
+            payload = json.load(response)
+        self.assertEqual(payload["data"][0]["id"], "probe-model")
 
 
 if __name__ == "__main__":

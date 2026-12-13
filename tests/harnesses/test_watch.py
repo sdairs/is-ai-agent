@@ -43,6 +43,19 @@ class ReleaseTests(unittest.TestCase):
             asset = releases.release_asset({"assets": [{**assets[0], "digest": None}]}, assets[0]["name"])
         self.assertEqual(asset["sha256"], hashlib.sha256(b"public archive").hexdigest())
 
+    def test_incomplete_latest_release_falls_back_to_newest_complete_stable_release(self):
+        complete_assets = [{"name": f"goose-{arch}-unknown-linux-musl.tar.gz",
+                            "browser_download_url": f"https://github.com/aaif-goose/goose/releases/download/v1.61.0/goose-{arch}.tar.gz",
+                            "digest": "sha256:" + "b" * 64} for arch in ("aarch64", "x86_64")]
+        incomplete = {"tag_name": "v1.62.0", "assets": [{"name": "goose-acp-x86_64.tar.gz"}]}
+        complete = {"tag_name": "v1.61.0", "assets": complete_assets}
+        with patch.object(releases, "json_url", side_effect=[incomplete, [incomplete, complete]]):
+            spec = releases.resolve("goose", run.HARNESS["goose"])
+        self.assertEqual(spec["version"], "1.61.0")
+        with patch.object(releases, "json_url", return_value=incomplete):
+            with self.assertRaises(ValueError):
+                releases.resolve("goose", run.HARNESS["goose"], "1.62.0")
+
     def test_hermes_pins_resolved_commit_not_moving_release_tag(self):
         sha = "b" * 40
         with patch.object(releases, "json_url", side_effect=[{"tag_name": "v2026.10.1"}, {"sha": sha}]), \

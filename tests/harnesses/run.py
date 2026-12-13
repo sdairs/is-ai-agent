@@ -16,17 +16,17 @@ import releases
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 HARNESS = json.loads((HERE / "harnesses.json").read_text())
-GATEWAY_IMAGE = "python:3.12-slim@sha256:78387bc3881b8273120a12ebe6c1ab22b018ccc2c9adf565ae1ac9b536e184ea"
-BUILD_FILES = ["Cargo.toml", "Cargo.lock", "src/lib.rs", "examples/detect.rs", "tests/harnesses/probe.rs",
+GATEWAY_IMAGE = "python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
+BUILD_FILES = ["Cargo.toml", "Cargo.lock", "src/lib.rs", "src/generated.rs", "examples/detect.rs", "tests/harnesses/probe.rs",
                "tests/harnesses/install.mjs", "tests/harnesses/Dockerfile", "tests/harnesses/entrypoint.mjs", "tests/harnesses/discover.mjs", "tests/harnesses/harnesses.json"]
 MARKERS = {"PI_CODING_AGENT", "PI_SESSION_ID", "QWEN_CODE", "GEMINI_CLI",
-           "QWEN_CODE_SESSION_ID", "OPENCODE", "OPENCODE_PID",
-           "COPILOT_CLI", "COPILOT_AGENT", "COPILOT_AGENT_SESSION_ID", "CRUSH", "GOOSE_TERMINAL",
+           "QWEN_CODE_SESSION_ID", "OPENCODE", "OPENCODE_SESSION_ID", "OPENCODE_PID",
+           "COPILOT_CLI", "COPILOT_AGENT", "COPILOT_AGENT_SESSION_ID", "CRUSH", "GOOSE_TERMINAL", "AGENT_SESSION_ID",
            "CLINE_ACTIVE", "CLINE_TASK_ID", "CODEX_THREAD_ID", "CODEX_SESSION_ID", "CODEX_SANDBOX",
-           "CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ID", "DSH_SHELL", "DSH_SESSION_ID", "KILO", "OPENCLAW_SHELL", "HERMES_AGENT", "HERMES_SESSION_ID", "VTCODE", "JUNIE_SHIM_PATH", "MATTERHORN_SESSION_ID"}
-SESSIONS = {"PI_SESSION_ID", "QWEN_CODE_SESSION_ID", "COPILOT_AGENT_SESSION_ID", "CLINE_TASK_ID", "CODEX_THREAD_ID", "CLAUDE_CODE_SESSION_ID", "DSH_SESSION_ID", "HERMES_SESSION_ID"}
+           "CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ID", "DSH_SHELL", "DSH_SESSION_ID", "KILO", "OPENCLAW_SHELL", "HERMES_AGENT", "HERMES_SESSION_ID", "VTCODE", "JUNIE_SHIM_PATH", "MATTERHORN_SESSION_ID", "KIMI_CODE_SESSION_ID"}
+SESSIONS = {"PI_SESSION_ID", "QWEN_CODE_SESSION_ID", "OPENCODE_SESSION_ID", "AGENT_SESSION_ID", "COPILOT_AGENT_SESSION_ID", "CLINE_TASK_ID", "CODEX_THREAD_ID", "CLAUDE_CODE_SESSION_ID", "DSH_SESSION_ID", "HERMES_SESSION_ID", "KIMI_CODE_SESSION_ID"}
 EXECUTABLES = {"agent-probe", "node", "bash", "sh", "dash", "zsh", "goose", "cline", "pi", "qwen",
-               "opencode", "copilot", "crush", "codex", "claude", "gemini", "other", "unavailable"}
+               "opencode", "copilot", "crush", "codex", "claude", "gemini", "kimi", "other", "unavailable"}
 
 
 EXACT_MARKERS = {"DSH_SHELL", "KILO", "OPENCLAW_SHELL", "HERMES_AGENT", "VTCODE"}
@@ -164,7 +164,7 @@ def verify_events(raw, command, probe, harness="pi"):
     events = [json.loads(line) for line in raw.split("\n") if line.strip()]
     if harness == "opencode":
         calls = [e["part"] for e in events if e.get("type") == "tool_use"]
-        valid = len(calls) == 1 and calls[0].get("tool") == "bash" and calls[0].get("state", {}).get("input", {}).get("command") == command
+        valid = len(calls) == 1 and calls[0].get("tool") == HARNESS["opencode"]["tool"] and calls[0].get("state", {}).get("input", {}).get("command") == command
         success = bool(valid and calls[0]["state"].get("status") == "completed")
         return {"exact_probe_command": bool(valid), "tool_completed": success,
                 "tool_output_matches_artifact": success and output_matches(calls[0]["state"].get("output"), probe),
@@ -246,7 +246,9 @@ def run(args):
               "adapter_source_sha256": hashlib.sha256(b"".join((HERE / name).read_bytes() for name in
                   ("entrypoint.mjs", "discover.mjs", "gateway.py"))).hexdigest(),
               "platform": docker("image", "inspect", image, "--format", "{{.Os}}/{{.Architecture}}").stdout.strip(),
-              "library_source_sha256": hashlib.sha256((ROOT / "src/lib.rs").read_bytes()).hexdigest()}
+              "library_source_sha256": hashlib.sha256(b"".join(
+                  (ROOT / path).read_bytes() for path in ("src/lib.rs", "src/generated.rs")
+                  if (ROOT / path).exists())).hexdigest()}
     try:
         report["stage"] = "gateway"
         docker("network", "create", "--internal", network)

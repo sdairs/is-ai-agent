@@ -1,0 +1,1114 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "empty-env",
+      "kind": "explain",
+      "env": {},
+      "files": []
+    },
+    {
+      "id": "generic-agent-known",
+      "kind": "explain",
+      "env": {
+        "AGENT": "goose"
+      },
+      "files": []
+    },
+    {
+      "id": "generic-ai-agent-outranks-agent",
+      "kind": "explain",
+      "env": {
+        "AGENT": "goose",
+        "AI_AGENT": "claude-code_2-1-284_agent"
+      },
+      "files": []
+    },
+    {
+      "id": "generic-known-agent-outranks-unknown-ai-agent",
+      "kind": "explain",
+      "env": {
+        "AGENT": "hermes",
+        "AI_AGENT": "inner-unknown"
+      },
+      "files": []
+    },
+    {
+      "id": "generic-mixed-case-trimmed-alias",
+      "kind": "explain",
+      "env": {
+        "AGENT": "  Claude-Code  "
+      },
+      "files": []
+    },
+    {
+      "id": "generic-at-version-suffix",
+      "kind": "explain",
+      "env": {
+        "AI_AGENT": "goose@1.2.3"
+      },
+      "files": []
+    },
+    {
+      "id": "generic-underscore-digit-version-suffix",
+      "kind": "explain",
+      "env": {
+        "AI_AGENT": "devin_3000-11-1_agent"
+      },
+      "files": []
+    },
+    {
+      "id": "generic-copilot-underscore-whole-name",
+      "kind": "explain",
+      "env": {
+        "AI_AGENT": "github_copilot_vscode_agent"
+      },
+      "files": []
+    },
+    {
+      "id": "generic-copilot-underscore-with-at-version",
+      "kind": "explain",
+      "env": {
+        "AI_AGENT": "github_copilot_vscode_agent@1.2.3"
+      },
+      "files": []
+    },
+    {
+      "id": "generic-nondigit-underscore-agent-ignored",
+      "kind": "explain",
+      "env": {
+        "AGENT": "pi_worker_1"
+      },
+      "files": []
+    },
+    {
+      "id": "generic-nondigit-underscore-ai-agent-unknown",
+      "kind": "explain",
+      "env": {
+        "AI_AGENT": "grok_build"
+      },
+      "files": []
+    },
+    {
+      "id": "generic-blank-ignored-and-does-not-suppress-tool",
+      "kind": "explain",
+      "env": {
+        "AI_AGENT": "   \t ",
+        "AGENT": "",
+        "CLAUDECODE": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "generic-falsy-values-ignored-alone",
+      "kind": "explain",
+      "env": {
+        "AI_AGENT": " FALSE ",
+        "AGENT": "\t0 "
+      },
+      "files": []
+    },
+    {
+      "id": "generic-falsy-no-off-does-not-suppress-tool",
+      "kind": "explain",
+      "env": {
+        "AI_AGENT": "No",
+        "AGENT": "oFf\n",
+        "VTCODE": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "generic-truthy-agent-1-fallback",
+      "kind": "explain",
+      "env": {
+        "AGENT": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "generic-truthy-ai-agent-mixed-case-fallback",
+      "kind": "explain",
+      "env": {
+        "AI_AGENT": " TRUE "
+      },
+      "files": []
+    },
+    {
+      "id": "generic-truthy-yes-on-fallback",
+      "kind": "explain",
+      "env": {
+        "AGENT": "yes",
+        "AI_AGENT": "On"
+      },
+      "files": []
+    },
+    {
+      "id": "generic-unrecognized-agent-ignored",
+      "kind": "explain",
+      "env": {
+        "AGENT": "jenkins-01"
+      },
+      "files": []
+    },
+    {
+      "id": "generic-unrecognized-ai-agent-fallback",
+      "kind": "explain",
+      "env": {
+        "AI_AGENT": "  future-agent@1.0  "
+      },
+      "files": []
+    },
+    {
+      "id": "generic-dual-fallbacks-dedup-matches",
+      "kind": "explain",
+      "env": {
+        "AI_AGENT": "foo",
+        "AGENT": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "generic-fallback-defers-to-tool-rule",
+      "kind": "explain",
+      "env": {
+        "AI_AGENT": "unknown-harness",
+        "AGENT": "1",
+        "OPENCODE": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "cowork-refines-ai-agent-claude-code",
+      "kind": "explain",
+      "env": {
+        "AI_AGENT": "claude-code_2-1-201_agent",
+        "CLAUDE_CODE_IS_COWORK": "1",
+        "CLAUDE_CODE_SESSION_ID": "cw-s1"
+      },
+      "files": []
+    },
+    {
+      "id": "cowork-refines-agent-claude-alias",
+      "kind": "explain",
+      "env": {
+        "AGENT": "claude",
+        "CLAUDE_CODE_IS_COWORK": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "cowork-refines-claudecode-env",
+      "kind": "explain",
+      "env": {
+        "CLAUDECODE": "1",
+        "CLAUDE_CODE_IS_COWORK": "1",
+        "CLAUDE_CODE_SESSION_ID": "s-1"
+      },
+      "files": []
+    },
+    {
+      "id": "cowork-direct-alone",
+      "kind": "explain",
+      "env": {
+        "CLAUDE_CODE_IS_COWORK": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "cowork-does-not-hijack-amp",
+      "kind": "explain",
+      "env": {
+        "AMP_CURRENT_THREAD_ID": "t-1",
+        "CLAUDECODE": "1",
+        "CLAUDE_CODE_IS_COWORK": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "precedence-grok-bot-over-cursor-cli",
+      "kind": "explain",
+      "env": {
+        "SAND_AGENT": "1",
+        "CURSOR_AGENT": "1",
+        "CURSOR_EXTENSION_HOST_ROLE": "agent-exec",
+        "CURSOR_CONVERSATION_ID": "gb-c1"
+      },
+      "files": []
+    },
+    {
+      "id": "precedence-grok-bot-compound-manifest",
+      "kind": "explain",
+      "env": {
+        "SAND_MANIFEST_V2": "1",
+        "CURSOR_AGENT": "1",
+        "SAND_SUPERVISOR_ENABLED": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "negative-grok-bot-partial-compound",
+      "kind": "explain",
+      "env": {
+        "SAND_MANIFEST_V2": "1",
+        "SAND_SUPERVISOR_ENABLED": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "precedence-amp-over-claude-code",
+      "kind": "explain",
+      "env": {
+        "AMP_CURRENT_THREAD_ID": "amp-t1",
+        "CLAUDECODE": "1",
+        "CLAUDE_CODE_CHILD_SESSION": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "precedence-workbuddy-over-codebuddy-and-claude",
+      "kind": "explain",
+      "env": {
+        "WORKBUDDY_APP_NAME": "WorkBuddy",
+        "CODEBUDDY": "1",
+        "CLAUDECODE": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "precedence-codebuddy-over-claude",
+      "kind": "explain",
+      "env": {
+        "CODEBUDDY": "1",
+        "CLAUDECODE": "1",
+        "CODEBUDDY_SESSION_ID": "cb-1",
+        "CLAUDE_SESSION_ID": "cb-mirror"
+      },
+      "files": []
+    },
+    {
+      "id": "precedence-qwenwork-over-qoder-qwen-claude",
+      "kind": "explain",
+      "env": {
+        "QODER_WORK_INTEGRATION_PRODUCT": "qwenworkcn",
+        "QODER_CLI": "1",
+        "QWEN_CODE": "1",
+        "CLAUDECODE": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "precedence-qoder-cli-over-claude",
+      "kind": "explain",
+      "env": {
+        "QODER_CLI": "1",
+        "CLAUDECODE": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "precedence-zcode-over-claude",
+      "kind": "explain",
+      "env": {
+        "ZCODE_SESSION_ID": "zc-1",
+        "CLAUDE_CODE_SESSION_ID": "zc-1"
+      },
+      "files": []
+    },
+    {
+      "id": "precedence-droid-over-claude",
+      "kind": "explain",
+      "env": {
+        "DROID_CLI": "1",
+        "CLAUDECODE": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "precedence-muse-code-over-claude",
+      "kind": "explain",
+      "env": {
+        "MUSE_RELEASE_INFO": "0",
+        "CLAUDECODE": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "precedence-cursor-cli-trimmed-role-over-cursor-agent",
+      "kind": "explain",
+      "env": {
+        "CURSOR_EXTENSION_HOST_ROLE": " agent-exec ",
+        "CURSOR_AGENT": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "precedence-cursor-sandbox-over-cursor-agent",
+      "kind": "explain",
+      "env": {
+        "CURSOR_SANDBOX": "1",
+        "CURSOR_AGENT": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "precedence-qwen-code-over-gemini-cli",
+      "kind": "explain",
+      "env": {
+        "QWEN_CODE": "1",
+        "GEMINI_CLI": "1",
+        "QWEN_CODE_SESSION_ID": "q-1"
+      },
+      "files": []
+    },
+    {
+      "id": "precedence-vecli-over-gemini-cli",
+      "kind": "explain",
+      "env": {
+        "VECLI_DIR": "/opt/vecli",
+        "GEMINI_CLI": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "precedence-minimax-code-over-pi-and-opencode",
+      "kind": "explain",
+      "env": {
+        "MAVIS_SESSION_TRANSFER_CLIENT": "/opt/mavis",
+        "PI_CODING_AGENT": "1",
+        "OPENCODE": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "precedence-oh-my-pi-over-pi",
+      "kind": "explain",
+      "env": {
+        "OMP_BASH_SESSION": "s@12",
+        "PI_SESSION_ID": "pi-s1"
+      },
+      "files": []
+    },
+    {
+      "id": "precedence-kilo-code-over-opencode",
+      "kind": "explain",
+      "env": {
+        "KILO": "1",
+        "OPENCODE": "1",
+        "OPENCODE_SESSION_ID": "oc-1"
+      },
+      "files": []
+    },
+    {
+      "id": "precedence-mimo-code-over-opencode",
+      "kind": "explain",
+      "env": {
+        "MIMOCODE": "1",
+        "OPENCODE": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "precedence-kiro-explicit-over-fifo-pair",
+      "kind": "explain",
+      "env": {
+        "KIRO_AGENT_PATH": "/opt/kiro",
+        "AGENT_CONTEXT_OUT": "/tmp/a",
+        "AGENT_DISPLAY_OUT": "/tmp/b",
+        "KIRO_SESSION_ID": "k-1"
+      },
+      "files": []
+    },
+    {
+      "id": "kiro-fifo-pair-match",
+      "kind": "explain",
+      "env": {
+        "AGENT_CONTEXT_OUT": "/tmp/a",
+        "AGENT_DISPLAY_OUT": "/tmp/b"
+      },
+      "files": []
+    },
+    {
+      "id": "precedence-cue-over-manus",
+      "kind": "explain",
+      "env": {
+        "MANUS_OPERATOR_PLATFORM": "mac",
+        "MANUS_ADDON_RUNTIME_SPEC_PATH": "/etc/spec"
+      },
+      "files": []
+    },
+    {
+      "id": "cursor-legacy-trace-id-with-pager",
+      "kind": "explain",
+      "env": {
+        "CURSOR_TRACE_ID": "trace-9",
+        "PAGER": "head -n 10000 | cat"
+      },
+      "files": []
+    },
+    {
+      "id": "cursor-legacy-defers-to-explicit-cli",
+      "kind": "explain",
+      "env": {
+        "CURSOR_TRACE_ID": "trace-9",
+        "PAGER": "head -n 10000 | cat",
+        "CURSOR_SANDBOX": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "outer-sandboxes-defer-to-nested-cli",
+      "kind": "explain",
+      "env": {
+        "CLAUDECODE": "1",
+        "DEVIN_DIR": "/home/devin",
+        "INSTINCT_OUTER_TOOL_USE_ID": "tu-1",
+        "TODAY_ENV": "production",
+        "GEMINI_WORKSPACE_DIR": "/tmp/ws",
+        "HOME": "/home/jules",
+        "USER": "swebot",
+        "TERM_PROGRAM": "zed",
+        "PAGER": "",
+        "GIT_PAGER": "cat"
+      },
+      "files": []
+    },
+    {
+      "id": "outer-sandbox-devin-over-instinct",
+      "kind": "explain",
+      "env": {
+        "DEVIN_DIR": "/home/devin",
+        "INSTINCT_OUTER_TOOL_USE_ID": "tu-1"
+      },
+      "files": []
+    },
+    {
+      "id": "outer-sandbox-today-over-gemini-tasks",
+      "kind": "explain",
+      "env": {
+        "TODAY_ENV": "production",
+        "GEMINI_WORKSPACE_DIR": "/tmp/ws"
+      },
+      "files": []
+    },
+    {
+      "id": "outer-sandbox-jules-compound",
+      "kind": "explain",
+      "env": {
+        "USER": "swebot",
+        "HOME": "/home/jules"
+      },
+      "files": []
+    },
+    {
+      "id": "negative-jules-partial",
+      "kind": "explain",
+      "env": {
+        "HOME": "/home/jules"
+      },
+      "files": []
+    },
+    {
+      "id": "outer-sandbox-zed-term-program",
+      "kind": "explain",
+      "env": {
+        "TERM_PROGRAM": "zed",
+        "PAGER": "",
+        "GIT_PAGER": "cat"
+      },
+      "files": []
+    },
+    {
+      "id": "outer-sandbox-zed-term-true-no-near-miss",
+      "kind": "explain",
+      "env": {
+        "ZED_TERM": "true",
+        "PAGER": "",
+        "GIT_PAGER": "cat"
+      },
+      "files": []
+    },
+    {
+      "id": "compound-amazon-q-contains",
+      "kind": "explain",
+      "env": {
+        "AWS_EXECUTION_ENV": "AmazonQ-For-CLI Version/1.16.0"
+      },
+      "files": []
+    },
+    {
+      "id": "negative-aws-execution-env-lambda",
+      "kind": "explain",
+      "env": {
+        "AWS_EXECUTION_ENV": "AWS_Lambda_nodejs22.x"
+      },
+      "files": []
+    },
+    {
+      "id": "compound-openhands-ps1",
+      "kind": "explain",
+      "env": {
+        "PS1": "###PS1JSON###{\"pid\":1}###PS1END###"
+      },
+      "files": []
+    },
+    {
+      "id": "compound-openhands-prompt-command",
+      "kind": "explain",
+      "env": {
+        "PROMPT_COMMAND": "###PS1JSON###{\"pid\":2}###PS1END###"
+      },
+      "files": []
+    },
+    {
+      "id": "exact-aider-match-and-case-sensitive",
+      "kind": "explain",
+      "env": {
+        "OR_APP_NAME": "Aider"
+      },
+      "files": []
+    },
+    {
+      "id": "negative-aider-wrong-case",
+      "kind": "explain",
+      "env": {
+        "OR_APP_NAME": "aider"
+      },
+      "files": []
+    },
+    {
+      "id": "exact-openclaw-exec",
+      "kind": "explain",
+      "env": {
+        "OPENCLAW_SHELL": "exec"
+      },
+      "files": []
+    },
+    {
+      "id": "exact-deepseek-harness-with-session",
+      "kind": "explain",
+      "env": {
+        "DSH_SHELL": "1",
+        "DSH_SESSION_ID": "dsh-sess-1"
+      },
+      "files": []
+    },
+    {
+      "id": "hermes-prefers-exact-over-session-fallback",
+      "kind": "explain",
+      "env": {
+        "HERMES_AGENT": "true",
+        "HERMES_SESSION_ID": "hermes-1"
+      },
+      "files": []
+    },
+    {
+      "id": "hermes-session-fallback-when-marker-false",
+      "kind": "explain",
+      "env": {
+        "HERMES_AGENT": "false",
+        "HERMES_SESSION_ID": "hermes-1"
+      },
+      "files": []
+    },
+    {
+      "id": "exact-vtcode-vibe-autohand",
+      "kind": "explain",
+      "env": {
+        "VTCODE": "1",
+        "VIBE_SESSION": "1",
+        "AUTOHAND_CLI": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "negative-exact-markers-wrong-values",
+      "kind": "explain",
+      "env": {
+        "VTCODE": "true",
+        "VIBE_SESSION": "1 ",
+        "AUTOHAND_CLI": "true",
+        "DSH_SHELL": "true",
+        "CLAUDE_CODE_CHILD_SESSION": "true"
+      },
+      "files": []
+    },
+    {
+      "id": "misc-tool-fx-windsurf-astrbot-muse-doubao-frontier",
+      "kind": "explain",
+      "env": {
+        "FX_SESSION_ID": "fx-1",
+        "WINDSURF_CASCADE_TERMINAL": "1",
+        "ASTRBOT_CLI": "1",
+        "JARVIS_IS_ASSIGNED": "1",
+        "DOUBAO_OFFICE_AGENT_NAME": "assistant",
+        "APODEX_SESSION_ID": "ap-1"
+      },
+      "files": []
+    },
+    {
+      "id": "file-signal-devin-alone",
+      "kind": "explain",
+      "env": {},
+      "files": [
+        "/opt/.devin"
+      ]
+    },
+    {
+      "id": "file-signal-outranked-by-generic",
+      "kind": "explain",
+      "env": {
+        "AI_AGENT": "codex"
+      },
+      "files": [
+        "/opt/.devin"
+      ]
+    },
+    {
+      "id": "file-signal-outranked-by-tool-rule",
+      "kind": "explain",
+      "env": {
+        "CLAUDECODE": "1"
+      },
+      "files": [
+        "/opt/.devin"
+      ]
+    },
+    {
+      "id": "file-signal-outranks-generic-fallback",
+      "kind": "explain",
+      "env": {
+        "AGENT": "true"
+      },
+      "files": [
+        "/opt/.devin"
+      ]
+    },
+    {
+      "id": "nested-agents-and-dedup-same-agent-signals",
+      "kind": "explain",
+      "env": {
+        "AI_AGENT": "cursor",
+        "CLAUDECODE": "1",
+        "CLAUDE_CODE_ENTRYPOINT": "cli",
+        "CLAUDE_CODE_IS_COWORK": "1",
+        "AGENT": "false",
+        "CURSOR_TRACE_ID": "trace-only"
+      },
+      "files": []
+    },
+    {
+      "id": "near-miss-cursor-trace-id-without-pager",
+      "kind": "explain",
+      "env": {
+        "CURSOR_TRACE_ID": "abc123"
+      },
+      "files": []
+    },
+    {
+      "id": "near-miss-cursor-extension-host-role-ui",
+      "kind": "explain",
+      "env": {
+        "CURSOR_EXTENSION_HOST_ROLE": "ui"
+      },
+      "files": []
+    },
+    {
+      "id": "near-miss-kiro-context-out-only",
+      "kind": "explain",
+      "env": {
+        "AGENT_CONTEXT_OUT": "/tmp/ctx"
+      },
+      "files": []
+    },
+    {
+      "id": "near-miss-kiro-display-out-only",
+      "kind": "explain",
+      "env": {
+        "AGENT_DISPLAY_OUT": "/tmp/disp"
+      },
+      "files": []
+    },
+    {
+      "id": "near-miss-zed-term-without-pagers",
+      "kind": "explain",
+      "env": {
+        "ZED_TERM": "true",
+        "PAGER": "less"
+      },
+      "files": []
+    },
+    {
+      "id": "near-miss-openclaw-shell-tui-local",
+      "kind": "explain",
+      "env": {
+        "OPENCLAW_SHELL": "tui-local"
+      },
+      "files": []
+    },
+    {
+      "id": "session-cursor-prefers-conversation-over-trace",
+      "kind": "explain",
+      "env": {
+        "CURSOR_AGENT": "1",
+        "CURSOR_CONVERSATION_ID": "conv-1",
+        "CURSOR_TRACE_ID": "trace-1"
+      },
+      "files": []
+    },
+    {
+      "id": "session-cursor-falls-back-to-trace-when-conversation-blank",
+      "kind": "explain",
+      "env": {
+        "CURSOR_AGENT": "1",
+        "CURSOR_CONVERSATION_ID": "   ",
+        "CURSOR_TRACE_ID": "trace-2"
+      },
+      "files": []
+    },
+    {
+      "id": "session-codebuddy-fallback-to-claude-session",
+      "kind": "explain",
+      "env": {
+        "CODEBUDDY": "1",
+        "CLAUDE_SESSION_ID": "cb-fallback"
+      },
+      "files": []
+    },
+    {
+      "id": "session-amp-prefers-current-thread-over-agent-thread",
+      "kind": "explain",
+      "env": {
+        "AMP_CURRENT_THREAD_ID": "T-primary",
+        "AGENT_THREAD_ID": "T-secondary"
+      },
+      "files": []
+    },
+    {
+      "id": "session-amp-falls-back-to-agent-thread",
+      "kind": "explain",
+      "env": {
+        "AGENT": "amp",
+        "AGENT_THREAD_ID": "T-fallback"
+      },
+      "files": []
+    },
+    {
+      "id": "session-copilot-prefers-session-over-job",
+      "kind": "explain",
+      "env": {
+        "COPILOT_AGENT_SESSION_ID": "sess-7",
+        "COPILOT_AGENT_JOB_ID": "job-9"
+      },
+      "files": []
+    },
+    {
+      "id": "session-copilot-falls-back-to-job",
+      "kind": "explain",
+      "env": {
+        "COPILOT_AGENT_JOB_ID": "job-9"
+      },
+      "files": []
+    },
+    {
+      "id": "session-qoder-prefers-qoder-over-qodercn",
+      "kind": "explain",
+      "env": {
+        "QODER_CLI": "1",
+        "QODER_SESSION_ID": "q-1",
+        "QODERCN_SESSION_ID": "qcn-2"
+      },
+      "files": []
+    },
+    {
+      "id": "session-qoder-falls-back-to-qodercn",
+      "kind": "explain",
+      "env": {
+        "QODERCN_CLI": "1",
+        "QODERCN_SESSION_ID": "qcn-2"
+      },
+      "files": []
+    },
+    {
+      "id": "session-codex-thread-id-vs-root-session-id-only",
+      "kind": "explain",
+      "env": {
+        "CODEX_SESSION_ID": "root-only"
+      },
+      "files": []
+    },
+    {
+      "id": "session-codex-thread-id-extracted",
+      "kind": "explain",
+      "env": {
+        "CODEX_SESSION_ID": "root-1",
+        "CODEX_THREAD_ID": "thread-1"
+      },
+      "files": []
+    },
+    {
+      "id": "session-goose-agent-session-id-with-identity",
+      "kind": "explain",
+      "env": {
+        "GOOSE_TERMINAL": "1",
+        "AGENT_SESSION_ID": "20261128_1"
+      },
+      "files": []
+    },
+    {
+      "id": "session-muse-jarvis-session-id-with-identity",
+      "kind": "explain",
+      "env": {
+        "JARVIS_IS_ASSIGNED": "1",
+        "JARVIS_SESSION_ID": "j-1"
+      },
+      "files": []
+    },
+    {
+      "id": "traceparent-valid-v00-sampled-true",
+      "kind": "explain",
+      "env": {
+        "CLAUDECODE": "1",
+        "TRACEPARENT": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      },
+      "files": []
+    },
+    {
+      "id": "traceparent-valid-v00-sampled-false",
+      "kind": "explain",
+      "env": {
+        "CLAUDECODE": "1",
+        "TRACEPARENT": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+      },
+      "files": []
+    },
+    {
+      "id": "traceparent-valid-future-v01-with-extra",
+      "kind": "explain",
+      "env": {
+        "CLAUDECODE": "1",
+        "TRACEPARENT": "01-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01-extra"
+      },
+      "files": []
+    },
+    {
+      "id": "traceparent-invalid-v00-with-extra",
+      "kind": "explain",
+      "env": {
+        "CLAUDECODE": "1",
+        "TRACEPARENT": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01-extra"
+      },
+      "files": []
+    },
+    {
+      "id": "traceparent-invalid-uppercase-hex",
+      "kind": "explain",
+      "env": {
+        "CLAUDECODE": "1",
+        "TRACEPARENT": "00-0AF7651916CD43DD8448EB211C80319C-b7ad6b7169203331-01"
+      },
+      "files": []
+    },
+    {
+      "id": "traceparent-invalid-all-zero-trace-id",
+      "kind": "explain",
+      "env": {
+        "CLAUDECODE": "1",
+        "TRACEPARENT": "00-00000000000000000000000000000000-b7ad6b7169203331-01"
+      },
+      "files": []
+    },
+    {
+      "id": "traceparent-invalid-all-zero-parent-id",
+      "kind": "explain",
+      "env": {
+        "CLAUDECODE": "1",
+        "TRACEPARENT": "00-0af7651916cd43dd8448eb211c80319c-0000000000000000-01"
+      },
+      "files": []
+    },
+    {
+      "id": "traceparent-invalid-version-ff",
+      "kind": "explain",
+      "env": {
+        "CLAUDECODE": "1",
+        "TRACEPARENT": "ff-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      },
+      "files": []
+    },
+    {
+      "id": "traceparent-blank-becomes-null",
+      "kind": "explain",
+      "env": {
+        "CLAUDECODE": "1",
+        "TRACEPARENT": "   \t "
+      },
+      "files": []
+    },
+    {
+      "id": "traceparent-alone-does-not-detect",
+      "kind": "explain",
+      "env": {
+        "TRACEPARENT": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      },
+      "files": []
+    },
+    {
+      "id": "exclusions-all-non-identity-vars",
+      "kind": "explain",
+      "env": {
+        "COPILOT_GITHUB_TOKEN": "tok",
+        "REPL_ID": "ws-1",
+        "GROK_AGENT": "profile",
+        "DSH_SESSION_ID": "dsh-alone",
+        "CLAUDE_SESSION_ID": "mirror",
+        "CLAUDE_PROJECT_DIR": "/p",
+        "AGENT_SESSION_ID": "generic-sess",
+        "JARVIS_SESSION_ID": "jarvis-alone",
+        "CODEIUM_EDITOR_APP_ROOT": "/opt/windsurf",
+        "FX_HOME": "/home/fx",
+        "QWEN_CODE_NO_RELAUNCH": "true"
+      },
+      "files": []
+    },
+    {
+      "id": "parse-canonical-slug",
+      "kind": "parse_agent_id",
+      "input": "claude-code"
+    },
+    {
+      "id": "parse-mixed-case-trimmed",
+      "kind": "parse_agent_id",
+      "input": " Claude-Code "
+    },
+    {
+      "id": "parse-alias-omp",
+      "kind": "parse_agent_id",
+      "input": "omp"
+    },
+    {
+      "id": "parse-alias-copilot-vscode",
+      "kind": "parse_agent_id",
+      "input": "github_copilot_vscode_agent"
+    },
+    {
+      "id": "parse-unknown-lower",
+      "kind": "parse_agent_id",
+      "input": "unknown"
+    },
+    {
+      "id": "parse-unknown-upper-trimmed",
+      "kind": "parse_agent_id",
+      "input": "  UNKNOWN  "
+    },
+    {
+      "id": "parse-invalid-versioned",
+      "kind": "parse_agent_id",
+      "input": "claude-code@1.0.0"
+    },
+    {
+      "id": "parse-invalid-garbage",
+      "kind": "parse_agent_id",
+      "input": "definitely-not-an-agent"
+    },
+    {
+      "id": "generic-env-canonical-slug",
+      "kind": "from_generic_env",
+      "input": "kimi-code"
+    },
+    {
+      "id": "generic-env-alias-mixed-case",
+      "kind": "from_generic_env",
+      "input": "  DSH  "
+    },
+    {
+      "id": "generic-env-at-version",
+      "kind": "from_generic_env",
+      "input": "github_copilot_vscode_agent@1.2.3"
+    },
+    {
+      "id": "generic-env-underscore-digit",
+      "kind": "from_generic_env",
+      "input": "claude-code_2.1.0_cli"
+    },
+    {
+      "id": "generic-env-underscore-nondigit",
+      "kind": "from_generic_env",
+      "input": "pi_worker_1"
+    },
+    {
+      "id": "generic-env-unknown-literal",
+      "kind": "from_generic_env",
+      "input": "unknown"
+    },
+    {
+      "id": "generic-env-unrecognized",
+      "kind": "from_generic_env",
+      "input": "some-future-agent"
+    },
+    {
+      "id": "generic-env-falsy-and-blank",
+      "kind": "from_generic_env",
+      "input": "false"
+    },
+    {
+      "id": "scrub-basic-preserves-standard-ambient",
+      "kind": "scrub_env",
+      "env": {
+        "CLAUDECODE": "1",
+        "CLAUDE_CODE_SESSION_ID": "sess-1",
+        "TRACEPARENT": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "AI_AGENT": "claude-code",
+        "AGENT": "1",
+        "PATH": "/usr/bin",
+        "HOME": "/home/user",
+        "USER": "alice",
+        "TMPDIR": "/tmp",
+        "PAGER": "less",
+        "GIT_PAGER": "cat",
+        "PS1": "$ ",
+        "PROMPT_COMMAND": "history -a",
+        "AWS_EXECUTION_ENV": "AWS_Lambda_nodejs22.x",
+        "OR_APP_NAME": "OtherApp"
+      },
+      "impersonate": null
+    },
+    {
+      "id": "scrub-removes-conditional-matching-ambient-vars",
+      "kind": "scrub_env",
+      "env": {
+        "PATH": "/usr/bin",
+        "PS1": "###PS1JSON###{\"pid\":1}###PS1END###",
+        "PROMPT_COMMAND": "###PS1JSON###{}",
+        "AWS_EXECUTION_ENV": "AmazonQ-For-CLI Version/1.16.0",
+        "OR_APP_NAME": "Aider",
+        "PAGER": "head -n 10000 | cat",
+        "CURSOR_TRACE_ID": "t-1"
+      },
+      "impersonate": null
+    },
+    {
+      "id": "scrub-removes-empty-pager-for-zed",
+      "kind": "scrub_env",
+      "env": {
+        "TERM_PROGRAM": "zed",
+        "ZED_TERM": "true",
+        "PAGER": "",
+        "GIT_PAGER": "cat",
+        "HOME": "/home/alice"
+      },
+      "impersonate": null
+    },
+    {
+      "id": "impersonate-claude-code-scrubs-cursor-and-sets-ai-agent",
+      "kind": "scrub_env",
+      "env": {
+        "CURSOR_AGENT": "1",
+        "CURSOR_CONVERSATION_ID": "c-1",
+        "PATH": "/usr/bin",
+        "PAGER": "head -n 10000 | cat"
+      },
+      "impersonate": "claude-code"
+    }
+  ]
+}

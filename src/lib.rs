@@ -18,7 +18,7 @@
 //! not prove a human caller. See the [detection reference] for supported
 //! harnesses, marker predicates, aliases, and exclusions.
 //!
-//! [detection reference]: https://github.com/sdairs/is-ai-agent#detection-order
+//! [detection reference]: https://github.com/sdairs/is-ai-agent/blob/main/docs/detection.md#detection-order
 //!
 //! ```no_run
 //! if is_ai_agent::is_ai_agent() {
@@ -30,15 +30,49 @@
 //! }
 //! ```
 
+#![cfg_attr(not(feature = "std"), no_std)]
+#![forbid(unsafe_code)]
+#![warn(missing_docs)]
+
+extern crate alloc;
+
+use alloc::borrow::ToOwned;
+use alloc::collections::BTreeMap;
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+use core::fmt;
+use core::str::FromStr;
+
+#[cfg(feature = "std")]
+use std::collections::HashMap;
+#[cfg(feature = "std")]
 use std::env;
+#[cfg(feature = "std")]
+use std::hash::BuildHasher;
+#[cfg(feature = "std")]
 use std::path::Path;
+#[cfg(feature = "std")]
+use std::process::Command;
+
+mod generated;
+
+pub use generated::AgentId;
+use generated::{
+    DETECTION_ENV_VARS, FALSY_VALUES, FILE_SIGNALS, GENERIC_VARS, NEAR_MISSES, REFINEMENTS, RULES,
+    SCRUB_CONDITIONAL_REMOVALS, SHARED_AMBIENT_VARS, TRACEPARENT_VAR, TRUTHY_VALUES,
+    classify_agent_value,
+};
 
 /// A detected AI agent and the signal that revealed it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct Agent {
+    /// Canonical identifier for the detected agent.
     pub id: AgentId,
+    /// Human-readable display name for the detected agent (e.g. `"Claude Code"`).
     pub name: &'static str,
+    /// The primary environment variable or filesystem signal that triggered detection.
     pub signal: Signal,
     /// Opaque correlation ID for the detected harness, read on each call.
     /// Pair it with [`AgentId`]; its lifetime and namespace depend on the
@@ -49,7 +83,7 @@ pub struct Agent {
     /// retain its startup ID. Cursor trace and Warp run IDs have no guaranteed
     /// conversation-wide scope. See the [session reference] for each source.
     ///
-    /// [session reference]: https://github.com/sdairs/is-ai-agent#session-id
+    /// [session reference]: https://github.com/sdairs/is-ai-agent/blob/main/docs/detection.md#session-id
     pub session_id: Option<String>,
     /// Raw [W3C Trace Context] `TRACEPARENT` from the environment, suitable for
     /// forwarding downstream. It may be inherited and does not establish
@@ -60,354 +94,525 @@ pub struct Agent {
 }
 
 impl Agent {
+    /// Returns `true` if this agent has a specific known identity (i.e. not
+    /// [`AgentId::Unknown`]).
+    pub const fn is_known(&self) -> bool {
+        self.id.is_known()
+    }
+
+    /// Returns `true` if this agent's [`AgentId`] matches `id`.
+    pub fn is(&self, id: AgentId) -> bool {
+        self.id == id
+    }
+
+    /// Returns the session ID namespaced with the canonical agent slug
+    /// (`"<slug>:<session_id>"`), avoiding collisions when correlating sessions
+    /// across multiple harnesses.
+    pub fn scoped_session_id(&self) -> Option<String> {
+        let session = self.session_id.as_deref()?;
+        Some(format!("{}:{session}", self.id.as_str()))
+    }
+
     /// The 32-hex-digit trace-id extracted from [`Agent::traceparent`], i.e.
     /// the correlation key shared by every span in the trace. `None` when no
     /// `traceparent` is present or it isn't a well-formed W3C value.
     pub fn trace_id(&self) -> Option<&str> {
-        // traceparent = version "-" trace-id "-" parent-id "-" flags
-        let mut parts = self.traceparent.as_deref()?.split('-');
-        let _version = parts.next()?;
-        let trace_id = parts.next()?;
-        // A valid trace-id is 32 lowercase hex digits and not all-zero.
-        let valid = trace_id.len() == 32
-            && trace_id.bytes().all(|b| b.is_ascii_hexdigit())
-            && trace_id.bytes().any(|b| b != b'0');
-        valid.then_some(trace_id)
+        parse_traceparent(self.traceparent.as_deref()?).map(|tp| tp.trace_id)
+    }
+
+    /// The 16-hex-digit parent-id (span-id) extracted from [`Agent::traceparent`].
+    /// `None` when no `traceparent` is present or it isn't a well-formed W3C value.
+    pub fn parent_id(&self) -> Option<&str> {
+        parse_traceparent(self.traceparent.as_deref()?).map(|tp| tp.parent_id)
+    }
+
+    /// Whether the W3C Trace Context `sampled` flag (bit 0 of `trace-flags`) is
+    /// set in [`Agent::traceparent`]. `None` when no valid `traceparent` is present.
+    pub fn trace_sampled(&self) -> Option<bool> {
+        parse_traceparent(self.traceparent.as_deref()?).map(|tp| tp.flags & 0x01 != 0)
     }
 }
 
-/// Canonical identifier for a known agent, or `Unknown` when an agent is
-/// present but its specific identity can't be determined (e.g. `AGENT=1`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum AgentId {
-    ClaudeCode,
-    Cursor,
-    CursorCli,
-    GeminiCli,
-    Codex,
-    Augment,
-    Cline,
-    OpenCode,
-    Trae,
-    Goose,
-    Amp,
-    Devin,
-    Replit,
-    Antigravity,
-    GitHubCopilot,
-    Crush,
-    QwenCode,
-    IflowCli,
-    AmazonQCli,
-    RooCode,
-    /// Claude Code driven by Anthropic's Cowork desktop app.
-    Cowork,
-    /// Tencent CodeBuddy, a Claude Code derivative.
-    CodeBuddy,
-    /// Legacy Grok CLI identity, available through explicit generic aliases.
-    GrokCli,
-    /// xAI's official Grok Build.
-    GrokBuild,
-    DeepSeekHarness,
-    Hermes,
-    OpenClaw,
-    KiloCode,
-    Junie,
-    VTCode,
-    /// Warp's agent mode (internally "Oz").
-    Warp,
-    Pi,
-    Kiro,
-    Firebender,
-    OpenHands,
-    /// Volcengine veCLI, a Gemini CLI fork.
-    VeCli,
-    V0,
-    Unknown,
+struct ParsedTraceParent<'a> {
+    trace_id: &'a str,
+    parent_id: &'a str,
+    flags: u8,
 }
 
-impl AgentId {
-    /// A stable, URL-safe lowercase slug for this agent.
-    ///
-    /// These slugs round-trip through the `AGENT` env var convention:
-    /// setting `AGENT=<slug>` will be classified back to the same `AgentId`.
-    pub fn as_str(&self) -> &'static str {
+fn parse_traceparent(raw: &str) -> Option<ParsedTraceParent<'_>> {
+    // W3C Trace Context: version "-" trace-id "-" parent-id "-" trace-flags
+    // (future versions != "00" may append additional "-" delimited fields).
+    let mut parts = raw.split('-');
+    let version = parts.next()?;
+    let trace_id = parts.next()?;
+    let parent_id = parts.next()?;
+    let flags_str = parts.next()?;
+    if version == "00" && parts.next().is_some() {
+        return None;
+    }
+    let valid = is_lower_hex(version, 2)
+        && version != "ff"
+        && is_lower_hex(trace_id, 32)
+        && trace_id.bytes().any(|b| b != b'0')
+        && is_lower_hex(parent_id, 16)
+        && parent_id.bytes().any(|b| b != b'0')
+        && is_lower_hex(flags_str, 2);
+    if !valid {
+        return None;
+    }
+    let flags = u8::from_str_radix(flags_str, 16).ok()?;
+    Some(ParsedTraceParent {
+        trace_id,
+        parent_id,
+        flags,
+    })
+}
+
+fn is_lower_hex(value: &str, expected_len: usize) -> bool {
+    value.len() == expected_len
+        && value
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+// Predicate primitives used by generated `RULES`, `REFINEMENTS`, `NEAR_MISSES`,
+// `SCRUB_CONDITIONAL_REMOVALS`, and per-agent `session_rules`.
+#[derive(Clone, Copy)]
+pub(crate) enum EnvPredicate {
+    Nonempty(&'static str),
+    Nonblank(&'static str),
+    Exact(&'static str, &'static str),
+    TrimmedExact(&'static str, &'static str),
+    Contains(&'static str, &'static str),
+    /// Matches only when every predicate in the slice matches; reports the
+    /// first predicate as the primary signal.
+    All(&'static [EnvPredicate]),
+}
+
+impl EnvPredicate {
+    fn read<E>(self, env: &E) -> Option<(&'static str, String)>
+    where
+        E: Fn(&str) -> Option<String>,
+    {
         match self {
-            AgentId::ClaudeCode => "claude-code",
-            AgentId::Cursor => "cursor",
-            AgentId::CursorCli => "cursor-cli",
-            AgentId::GeminiCli => "gemini-cli",
-            AgentId::Codex => "codex",
-            AgentId::Augment => "augment",
-            AgentId::Cline => "cline",
-            AgentId::OpenCode => "opencode",
-            AgentId::Trae => "trae",
-            AgentId::Goose => "goose",
-            AgentId::Amp => "amp",
-            AgentId::Devin => "devin",
-            AgentId::Replit => "replit",
-            AgentId::Antigravity => "antigravity",
-            AgentId::GitHubCopilot => "github-copilot",
-            AgentId::Crush => "crush",
-            AgentId::QwenCode => "qwen-code",
-            AgentId::IflowCli => "iflow-cli",
-            AgentId::AmazonQCli => "amazon-q-cli",
-            AgentId::RooCode => "roo-code",
-            AgentId::Cowork => "cowork",
-            AgentId::CodeBuddy => "codebuddy",
-            AgentId::GrokCli => "grok-cli",
-            AgentId::GrokBuild => "grok-build",
-            AgentId::DeepSeekHarness => "deepseek-harness",
-            AgentId::Hermes => "hermes-agent",
-            AgentId::OpenClaw => "openclaw",
-            AgentId::KiloCode => "kilo-code",
-            AgentId::Junie => "junie",
-            AgentId::VTCode => "vtcode",
-            AgentId::Warp => "warp",
-            AgentId::Pi => "pi",
-            AgentId::Kiro => "kiro",
-            AgentId::Firebender => "firebender",
-            AgentId::OpenHands => "openhands",
-            AgentId::VeCli => "vecli",
-            AgentId::V0 => "v0",
-            AgentId::Unknown => "unknown",
+            Self::Nonempty(name) => Some((name, nonempty(env(name))?)),
+            Self::Nonblank(name) => Some((name, nonblank(env(name))?)),
+            Self::Exact(name, expected) => Some((name, env(name).filter(|v| v == expected)?)),
+            Self::TrimmedExact(name, expected) => {
+                Some((name, nonempty(env(name)).filter(|v| v.trim() == expected)?))
+            }
+            Self::Contains(name, needle) => {
+                Some((name, nonempty(env(name)).filter(|v| v.contains(needle))?))
+            }
+            Self::All(preds) => {
+                let first = preds.first()?.read(env)?;
+                for pred in &preds[1..] {
+                    pred.read(env)?;
+                }
+                Some(first)
+            }
+        }
+    }
+
+    fn matches<E>(self, env: &E) -> bool
+    where
+        E: Fn(&str) -> Option<String>,
+    {
+        self.read(env).is_some()
+    }
+}
+
+impl fmt::Display for AgentId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl AsRef<str> for AgentId {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
+
+/// Error returned when parsing an [`AgentId`] from a string fails.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParseAgentIdError {
+    input: String,
+}
+
+impl ParseAgentIdError {
+    /// The unrecognized input string that failed to parse.
+    pub fn input(&self) -> &str {
+        &self.input
+    }
+}
+
+impl fmt::Display for ParseAgentIdError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "unknown AI agent identifier '{}'", self.input)
+    }
+}
+
+impl core::error::Error for ParseAgentIdError {}
+
+impl FromStr for AgentId {
+    type Err = ParseAgentIdError;
+
+    /// Parses a canonical slug, known alias, or `"unknown"` (case-insensitive,
+    /// trimmed) into an [`AgentId`].
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let trimmed = s.trim();
+        if trimmed.eq_ignore_ascii_case("unknown") {
+            return Ok(AgentId::Unknown);
+        }
+        let id = classify_agent_value(trimmed);
+        if id.is_known() {
+            Ok(id)
+        } else {
+            Err(ParseAgentIdError {
+                input: s.to_owned(),
+            })
         }
     }
 }
 
 /// What signal triggered the detection.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Signal {
-    EnvVar { name: &'static str, value: String },
-    File { path: &'static str },
+    /// An environment variable matched a detection rule.
+    EnvVar {
+        /// Environment variable name.
+        name: &'static str,
+        /// Observed environment variable value.
+        value: String,
+    },
+    /// A marker file existed on the filesystem.
+    File {
+        /// Filesystem path that matched.
+        path: &'static str,
+    },
 }
 
-// Legacy rules retain Nonempty for compatibility.
-#[derive(Clone, Copy)]
-enum EnvRule {
-    Nonempty(&'static str),
-    Nonblank(&'static str),
-    Exact(&'static str, &'static str),
-}
-
-impl EnvRule {
-    fn read<E>(self, env: &E) -> Option<(&'static str, String)>
-    where
-        E: Fn(&str) -> Option<String>,
-    {
-        let (name, value) = match self {
-            Self::Nonempty(name) => (name, nonempty(env(name))?),
-            Self::Nonblank(name) => (name, nonblank(env(name))?),
-            Self::Exact(name, expected) => (name, env(name).filter(|v| v == expected)?),
-        };
-        Some((name, value))
+impl fmt::Display for Signal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Signal::EnvVar { name, value } => write!(f, "env {name}={value}"),
+            Signal::File { path } => write!(f, "file {path}"),
+        }
     }
 }
 
-use EnvRule::{Exact, Nonblank, Nonempty};
-
-const TOOL_VARS: &[(EnvRule, AgentId, &str)] = &[
-    // Amp sets CLAUDECODE=1 for compatibility, so its own marker must be
-    // checked before Claude Code's.
-    (Nonempty("AMP_CURRENT_THREAD_ID"), AgentId::Amp, "Amp"),
-    // CodeBuddy is a Claude Code derivative that mirrors some CLAUDE_* vars
-    // (CLAUDE_SESSION_ID, CLAUDE_PROJECT_DIR), so it precedes Claude Code.
-    (Nonempty("CODEBUDDY"), AgentId::CodeBuddy, "CodeBuddy"),
-    (
-        Nonempty("CODEBUDDY_SESSION_ID"),
-        AgentId::CodeBuddy,
-        "CodeBuddy",
-    ),
-    (
-        Nonempty("CODEBUDDY_PROJECT_DIR"),
-        AgentId::CodeBuddy,
-        "CodeBuddy",
-    ),
-    (
-        Nonempty("CLAUDE_CODE_IS_COWORK"),
-        AgentId::Cowork,
-        "Claude Cowork",
-    ),
-    (
-        Exact("CLAUDE_CODE_CHILD_SESSION", "1"),
-        AgentId::ClaudeCode,
-        "Claude Code",
-    ),
-    (Nonempty("CLAUDECODE"), AgentId::ClaudeCode, "Claude Code"),
-    (
-        Nonempty("CLAUDE_CODE_ENTRYPOINT"),
-        AgentId::ClaudeCode,
-        "Claude Code",
-    ),
-    (
-        Nonempty("CLAUDE_CODE_SESSION_ID"),
-        AgentId::ClaudeCode,
-        "Claude Code",
-    ),
-    (
-        Nonempty("CLAUDE_CODE_EXECPATH"),
-        AgentId::ClaudeCode,
-        "Claude Code",
-    ),
-    // Set by both the Cursor CLI and the IDE's agent terminals, so it only
-    // proves "some Cursor agent surface", not specifically the CLI.
-    (Nonempty("CURSOR_AGENT"), AgentId::Cursor, "Cursor"),
-    (Nonempty("CURSOR_SANDBOX"), AgentId::CursorCli, "Cursor CLI"),
-    // Qwen Code and veCLI are Gemini CLI forks (both inherit GEMINI_CLI=1);
-    // their own markers must precede Gemini's.
-    (Nonempty("QWEN_CODE"), AgentId::QwenCode, "Qwen Code"),
-    (Nonempty("VECLI_SANDBOX"), AgentId::VeCli, "veCLI"),
-    (Nonempty("VECLI_DIR"), AgentId::VeCli, "veCLI"),
-    (Nonempty("GEMINI_CLI"), AgentId::GeminiCli, "Gemini CLI"),
-    (Nonempty("CODEX_THREAD_ID"), AgentId::Codex, "OpenAI Codex"),
-    (Nonempty("CODEX_SANDBOX"), AgentId::Codex, "OpenAI Codex"),
-    (
-        Nonempty("CODEX_SANDBOX_NETWORK_DISABLED"),
-        AgentId::Codex,
-        "OpenAI Codex",
-    ),
-    (Nonempty("CODEX_CI"), AgentId::Codex, "OpenAI Codex"),
-    (Nonblank("CODEX_SESSION_ID"), AgentId::Codex, "OpenAI Codex"),
-    (
-        Nonempty("ANTIGRAVITY_AGENT"),
-        AgentId::Antigravity,
-        "Antigravity",
-    ),
-    (
-        Nonempty("ANTIGRAVITY_PROJECT_ID"),
-        AgentId::Antigravity,
-        "Antigravity",
-    ),
-    (Nonempty("AUGMENT_AGENT"), AgentId::Augment, "Augment"),
-    (Nonempty("CLINE_ACTIVE"), AgentId::Cline, "Cline"),
-    (Nonempty("CLINE_TASK_ID"), AgentId::Cline, "Cline"),
-    // Roo Code sets no dedicated marker in its own source; ROO_CODE_TASK_ID
-    // is the signal third-party detectors (dotnet SDK) key on.
-    (Nonempty("ROO_CODE_TASK_ID"), AgentId::RooCode, "Roo Code"),
-    (Nonempty("CRUSH"), AgentId::Crush, "Crush"),
-    (Nonempty("IFLOW_CLI"), AgentId::IflowCli, "iFlow CLI"),
-    (
-        Nonblank("GROK_SESSION_ID"),
-        AgentId::GrokBuild,
-        "Grok Build",
-    ),
-    (Nonempty("OZ_RUN_ID"), AgentId::Warp, "Warp"),
-    (Nonempty("PI_CODING_AGENT"), AgentId::Pi, "Pi"),
-    (Nonblank("PI_SESSION_ID"), AgentId::Pi, "Pi"),
-    (Nonempty("KIRO_AGENT_PATH"), AgentId::Kiro, "Kiro"),
-    (
-        Nonempty("FIREBENDER_TERMINAL"),
-        AgentId::Firebender,
-        "Firebender",
-    ),
-    // Kilo inherits OpenCode markers, so its own marker must win.
-    (Exact("KILO", "1"), AgentId::KiloCode, "Kilo Code"),
-    // OpenCode's env markers may fail to propagate to spawned shells (it is
-    // Bun-compiled, and Bun doesn't forward runtime process.env mutations),
-    // hence the wide net.
-    (Nonempty("OPENCODE"), AgentId::OpenCode, "OpenCode"),
-    (Nonempty("OPENCODE_PID"), AgentId::OpenCode, "OpenCode"),
-    (Nonempty("OPENCODE_BIN_PATH"), AgentId::OpenCode, "OpenCode"),
-    (Nonempty("OPENCODE_SERVER"), AgentId::OpenCode, "OpenCode"),
-    (Nonempty("OPENCODE_APP_INFO"), AgentId::OpenCode, "OpenCode"),
-    (Nonempty("OPENCODE_MODES"), AgentId::OpenCode, "OpenCode"),
-    // No longer set in plain CLI/TUI use (only acp/desktop embeddings).
-    (Nonempty("OPENCODE_CLIENT"), AgentId::OpenCode, "OpenCode"),
-    (Nonempty("TRAE_AI_SHELL_ID"), AgentId::Trae, "TRAE AI"),
-    (Nonempty("GOOSE_TERMINAL"), AgentId::Goose, "Goose"),
-    (
-        Nonempty("COPILOT_AGENT_SESSION_ID"),
-        AgentId::GitHubCopilot,
-        "GitHub Copilot",
-    ),
-    // VS Code Copilot agent-mode terminals (kept alongside AI_AGENT).
-    (
-        Nonempty("COPILOT_AGENT"),
-        AgentId::GitHubCopilot,
-        "GitHub Copilot",
-    ),
-    // Copilot CLI and the Actions-based cloud coding agent.
-    (
-        Nonempty("COPILOT_CLI"),
-        AgentId::GitHubCopilot,
-        "GitHub Copilot",
-    ),
-    (
-        Nonempty("COPILOT_AGENT_JOB_ID"),
-        AgentId::GitHubCopilot,
-        "GitHub Copilot",
-    ),
-    (
-        Exact("DSH_SHELL", "1"),
-        AgentId::DeepSeekHarness,
-        "DeepSeek Harness",
-    ),
-    // The session ID fallback supports older Hermes versions.
-    (
-        Exact("HERMES_AGENT", "true"),
-        AgentId::Hermes,
-        "Hermes Agent",
-    ),
-    (
-        Nonblank("HERMES_SESSION_ID"),
-        AgentId::Hermes,
-        "Hermes Agent",
-    ),
-    (
-        Exact("OPENCLAW_SHELL", "exec"),
-        AgentId::OpenClaw,
-        "OpenClaw",
-    ),
-    (Nonblank("JUNIE_SHIM_PATH"), AgentId::Junie, "Junie"),
-    (Exact("VTCODE", "1"), AgentId::VTCode, "VTCode"),
-];
-
-const FILE_SIGNALS: &[(&str, AgentId, &str)] = &[("/opt/.devin", AgentId::Devin, "Devin")];
-
-/// Per-agent env vars that carry a session/thread/trace identifier reachable
-/// from spawned subprocesses, in priority order. Only agents that publish such
-/// an id to ordinary subprocesses appear here.
-const SESSION_ID_VARS: &[(AgentId, &[&str])] = &[
-    (AgentId::ClaudeCode, &["CLAUDE_CODE_SESSION_ID"]),
-    (AgentId::Cowork, &["CLAUDE_CODE_SESSION_ID"]),
-    // CodeBuddy dual-writes its session id to a CLAUDE_* mirror.
-    (
-        AgentId::CodeBuddy,
-        &["CODEBUDDY_SESSION_ID", "CLAUDE_SESSION_ID"],
-    ),
-    (AgentId::Codex, &["CODEX_THREAD_ID"]),
-    // Amp sets both to the same thread id; AGENT_THREAD_ID is the fallback.
-    (AgentId::Amp, &["AMP_CURRENT_THREAD_ID", "AGENT_THREAD_ID"]),
-    (AgentId::QwenCode, &["QWEN_CODE_SESSION_ID"]),
-    (AgentId::DeepSeekHarness, &["DSH_SESSION_ID"]),
-    (AgentId::Hermes, &["HERMES_SESSION_ID"]),
-    (AgentId::GrokBuild, &["GROK_SESSION_ID"]),
-    (AgentId::Pi, &["PI_SESSION_ID"]),
-    // Cursor exposes only a trace id; its per-session vs per-command scope is
-    // undocumented, so callers correlating on it should expect possible churn.
-    (AgentId::Cursor, &["CURSOR_TRACE_ID"]),
-    (AgentId::CursorCli, &["CURSOR_TRACE_ID"]),
-    (
-        AgentId::GitHubCopilot,
-        &["COPILOT_AGENT_SESSION_ID", "COPILOT_AGENT_JOB_ID"],
-    ),
-    // Warp exposes only a run id; like Cursor's trace id, its scope is
-    // undocumented, so correlation may fragment.
-    (AgentId::Warp, &["OZ_RUN_ID"]),
-    (AgentId::Cline, &["CLINE_TASK_ID"]),
-    (AgentId::RooCode, &["ROO_CODE_TASK_ID"]),
-];
-
-/// Returns `true` if any AI agent signal is present.
-pub fn is_ai_agent() -> bool {
-    detect().is_some()
+/// Classification of how a signal contributed to a [`DetectionReport`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum SignalKind {
+    /// Known agent identity asserted via `AI_AGENT` or `AGENT`.
+    Generic,
+    /// Refinement marker (e.g. `CLAUDE_CODE_IS_COWORK` refining `ClaudeCode` to `Cowork`).
+    Refinement,
+    /// Tool-specific environment variable or compound rule.
+    ToolEnv,
+    /// Filesystem marker check (e.g. `/opt/.devin`).
+    File,
+    /// Fallback generic signal (`AGENT=1`, `AI_AGENT=true`, or unknown `AI_AGENT` name).
+    GenericFallback,
 }
 
-/// Detect the AI agent, if any.
+/// A single matching signal captured during [`explain`] / [`explain_with`].
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct MatchedSignal {
+    /// Agent identified by this signal.
+    pub agent: AgentId,
+    /// The matched signal.
+    pub signal: Signal,
+    /// Role of this signal in the detection precedence hierarchy.
+    pub kind: SignalKind,
+}
+
+/// A notable environment variable that was inspected and intentionally ignored.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct IgnoredSignal {
+    /// Environment variable name.
+    pub name: &'static str,
+    /// Observed environment variable value.
+    pub value: String,
+    /// Short explanation of why the signal did not establish identity.
+    pub reason: &'static str,
+}
+
+/// Full diagnostic output from [`explain`] / [`explain_with`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct DetectionReport {
+    /// The winning agent (identical to [`detect`] / [`detect_with`]).
+    pub primary: Option<Agent>,
+    /// All distinct agents detected in priority order, starting with `primary`
+    /// when present. Useful for surfacing nested agents (e.g. Claude Code
+    /// running inside Cursor).
+    pub matches: Vec<Agent>,
+    /// Every individual signal that matched, in evaluation order, including
+    /// refinements and secondary signals.
+    pub signals: Vec<MatchedSignal>,
+    /// Notable inspected environment variables that were ignored (e.g. falsy
+    /// `AGENT=false`, unknown legacy `AGENT`, or incomplete compound rules).
+    pub ignored: Vec<IgnoredSignal>,
+}
+
+/// Source of environment variables for [`Detector`].
+pub trait EnvSource {
+    /// Look up an environment variable by name.
+    fn get_env(&self, name: &str) -> Option<String>;
+}
+
+impl<F> EnvSource for F
+where
+    F: Fn(&str) -> Option<String>,
+{
+    fn get_env(&self, name: &str) -> Option<String> {
+        self(name)
+    }
+}
+
+impl EnvSource for BTreeMap<String, String> {
+    fn get_env(&self, name: &str) -> Option<String> {
+        self.get(name).cloned()
+    }
+}
+
+impl EnvSource for &BTreeMap<String, String> {
+    fn get_env(&self, name: &str) -> Option<String> {
+        self.get(name).cloned()
+    }
+}
+
+impl EnvSource for BTreeMap<&str, &str> {
+    fn get_env(&self, name: &str) -> Option<String> {
+        self.get(name).map(|v| (*v).to_owned())
+    }
+}
+
+impl EnvSource for &BTreeMap<&str, &str> {
+    fn get_env(&self, name: &str) -> Option<String> {
+        self.get(name).map(|v| (*v).to_owned())
+    }
+}
+
+#[cfg(feature = "std")]
+impl<S: BuildHasher> EnvSource for HashMap<String, String, S> {
+    fn get_env(&self, name: &str) -> Option<String> {
+        self.get(name).cloned()
+    }
+}
+
+#[cfg(feature = "std")]
+impl<S: BuildHasher> EnvSource for &HashMap<String, String, S> {
+    fn get_env(&self, name: &str) -> Option<String> {
+        self.get(name).cloned()
+    }
+}
+
+#[cfg(feature = "std")]
+impl<S: BuildHasher> EnvSource for HashMap<&str, &str, S> {
+    fn get_env(&self, name: &str) -> Option<String> {
+        self.get(name).map(|v| (*v).to_owned())
+    }
+}
+
+#[cfg(feature = "std")]
+impl<S: BuildHasher> EnvSource for &HashMap<&str, &str, S> {
+    fn get_env(&self, name: &str) -> Option<String> {
+        self.get(name).map(|v| (*v).to_owned())
+    }
+}
+
+impl EnvSource for [(&str, &str)] {
+    fn get_env(&self, name: &str) -> Option<String> {
+        self.iter()
+            .find(|(k, _)| *k == name)
+            .map(|(_, v)| (*v).to_owned())
+    }
+}
+
+impl EnvSource for &[(&str, &str)] {
+    fn get_env(&self, name: &str) -> Option<String> {
+        (*self).get_env(name)
+    }
+}
+
+impl<const N: usize> EnvSource for [(&str, &str); N] {
+    fn get_env(&self, name: &str) -> Option<String> {
+        self.as_slice().get_env(name)
+    }
+}
+
+impl<const N: usize> EnvSource for &[(&str, &str); N] {
+    fn get_env(&self, name: &str) -> Option<String> {
+        self.as_slice().get_env(name)
+    }
+}
+
+impl EnvSource for [(String, String)] {
+    fn get_env(&self, name: &str) -> Option<String> {
+        self.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone())
+    }
+}
+
+impl EnvSource for &[(String, String)] {
+    fn get_env(&self, name: &str) -> Option<String> {
+        (*self).get_env(name)
+    }
+}
+
+impl EnvSource for Vec<(String, String)> {
+    fn get_env(&self, name: &str) -> Option<String> {
+        self.as_slice().get_env(name)
+    }
+}
+
+impl EnvSource for &Vec<(String, String)> {
+    fn get_env(&self, name: &str) -> Option<String> {
+        self.as_slice().get_env(name)
+    }
+}
+
+/// Process environment source used by [`Detector::process`].
+#[cfg(feature = "std")]
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ProcessEnv;
+
+#[cfg(feature = "std")]
+impl EnvSource for ProcessEnv {
+    fn get_env(&self, name: &str) -> Option<String> {
+        env::var_os(name).map(|v| v.to_string_lossy().into_owned())
+    }
+}
+
+/// Configurable detector builder for live processes, captured maps/slices, or
+/// sandboxed environments without filesystem access.
+///
+/// ```
+/// use is_ai_agent::{AgentId, Detector};
+///
+/// let agent = Detector::from_env([("CLAUDECODE", "1")]).detect().unwrap();
+/// assert_eq!(agent.id, AgentId::ClaudeCode);
+/// ```
+pub struct Detector<E, F> {
+    env: E,
+    file_exists: F,
+}
+
+#[cfg(feature = "std")]
+impl Detector<ProcessEnv, fn(&str) -> bool> {
+    /// Creates a detector inspecting the live process environment and filesystem.
+    pub fn process() -> Self {
+        Self {
+            env: ProcessEnv,
+            file_exists: |path| Path::new(path).exists(),
+        }
+    }
+}
+
+impl<E: EnvSource> Detector<E, fn(&str) -> bool> {
+    /// Creates a detector backed by `env` (a `HashMap`, `BTreeMap`, slice of
+    /// `(key, value)` pairs, or closure) with filesystem checks disabled.
+    pub fn from_env(env: E) -> Self {
+        Self {
+            env,
+            file_exists: |_| false,
+        }
+    }
+}
+
+impl<E: EnvSource, F: Fn(&str) -> bool> Detector<E, F> {
+    /// Disables all filesystem marker checks (e.g. `/opt/.devin`).
+    pub fn no_filesystem(self) -> Detector<E, fn(&str) -> bool> {
+        Detector {
+            env: self.env,
+            file_exists: |_| false,
+        }
+    }
+
+    /// Replaces the filesystem existence predicate.
+    pub fn with_file_exists<F2>(self, file_exists: F2) -> Detector<E, F2>
+    where
+        F2: Fn(&str) -> bool,
+    {
+        Detector {
+            env: self.env,
+            file_exists,
+        }
+    }
+
+    /// Returns `true` if any AI agent signal is present.
+    pub fn is_ai_agent(&self) -> bool {
+        is_ai_agent_with(|name| self.env.get_env(name), &self.file_exists)
+    }
+
+    /// Detects the primary AI agent, if any.
+    pub fn detect(&self) -> Option<Agent> {
+        detect_with(|name| self.env.get_env(name), &self.file_exists)
+    }
+
+    /// Detects all distinct AI agents present, in priority order.
+    pub fn detect_all(&self) -> Vec<Agent> {
+        detect_all_with(|name| self.env.get_env(name), &self.file_exists)
+    }
+
+    /// Runs full diagnostic detection, including secondary signals and ignored
+    /// near-miss environment variables.
+    pub fn explain(&self) -> DetectionReport {
+        explain_with(|name| self.env.get_env(name), &self.file_exists)
+    }
+}
+
+/// Returns `true` if any AI agent signal is present.
+#[cfg(feature = "std")]
+pub fn is_ai_agent() -> bool {
+    Detector::process().is_ai_agent()
+}
+
+/// Detect the primary AI agent, if any.
+#[cfg(feature = "std")]
 pub fn detect() -> Option<Agent> {
-    detect_with(|name| env::var(name).ok(), |path| Path::new(path).exists())
+    Detector::process().detect()
+}
+
+/// Detect all distinct AI agents present in priority order (e.g. an outer
+/// harness and a nested inner CLI).
+#[cfg(feature = "std")]
+pub fn detect_all() -> Vec<Agent> {
+    Detector::process().detect_all()
+}
+
+/// Run full diagnostic detection on the live process, returning the winning
+/// agent, all matched signals, and ignored near-miss env vars.
+#[cfg(feature = "std")]
+pub fn explain() -> DetectionReport {
+    Detector::process().explain()
+}
+
+/// Fast-path boolean detection with injectable lookups; avoids reading session
+/// IDs, `TRACEPARENT`, or Cowork refinement when only a boolean answer is needed.
+fn is_ai_agent_with<E, F>(env: E, file_exists: F) -> bool
+where
+    E: Fn(&str) -> Option<String>,
+    F: Fn(&str) -> bool,
+{
+    for &var in GENERIC_VARS {
+        if let Some(value) = generic_value(env(var)) {
+            let id = classify_generic_value(&value);
+            if id.is_known() || var == "AI_AGENT" || is_truthy(&value) {
+                return true;
+            }
+        }
+    }
+    if RULES.iter().any(|(pred, _)| pred.matches(&env)) {
+        return true;
+    }
+    FILE_SIGNALS.iter().any(|&(path, _)| file_exists(path))
 }
 
 /// Detection with injectable lookups, useful for tests and for callers that
@@ -417,43 +622,21 @@ where
     E: Fn(&str) -> Option<String>,
     F: Fn(&str) -> bool,
 {
-    // Builds the result, resolving the agent's session id and the active W3C
-    // trace context from the same environment so every construction site stays
-    // consistent. `traceparent` is a standard var name (not agent-specific),
-    // so it is read directly rather than via a per-agent table.
-    let make = |id: AgentId, name: &'static str, signal: Signal| {
-        // Claude Code driven by the Cowork desktop app identifies as plain
-        // Claude Code through every other signal (CLAUDECODE, AI_AGENT), so
-        // any Claude Code identification is refined when the Cowork marker
-        // is present.
-        let (id, name) =
-            if id == AgentId::ClaudeCode && nonempty(env("CLAUDE_CODE_IS_COWORK")).is_some() {
-                (AgentId::Cowork, "Claude Cowork")
-            } else {
-                (id, name)
-            };
-        Agent {
-            id,
-            name,
-            signal,
-            session_id: session_id_for(id, &env),
-            traceparent: nonempty(env("TRACEPARENT")),
-        }
-    };
+    let make = |id: AgentId, signal: Signal| build_agent(id, signal, &env);
 
     // Known generic names override tool markers; Unknown waits for a specific
     // match. AI_AGENT is the agents.md standard and is read first; legacy
     // AGENT is too generic to treat an arbitrary value as an agent name, so
     // it only counts when it names a known agent or is a bare true value.
     let mut generic_fallback = None;
-    for var in ["AI_AGENT", "AGENT"] {
+    for &var in GENERIC_VARS {
         if let Some(value) = generic_value(env(var)) {
-            let (id, name) = classify_generic_value(&value);
-            if id == AgentId::Unknown && var == "AGENT" && !is_truthy(&value) {
+            let id = classify_generic_value(&value);
+            if !id.is_known() && var == "AGENT" && !is_truthy(&value) {
                 continue;
             }
-            let agent = make(id, name, Signal::EnvVar { name: var, value });
-            if id != AgentId::Unknown {
+            let agent = make(id, Signal::EnvVar { name: var, value });
+            if id.is_known() {
                 return Some(agent);
             }
             if generic_fallback.is_none() {
@@ -462,98 +645,203 @@ where
         }
     }
 
-    // Special-cased value match: Cursor's extension host signals an agent
-    // execution context only when the value equals "agent-exec".
-    if let Some(value) = nonempty(env("CURSOR_EXTENSION_HOST_ROLE"))
-        && value.trim() == "agent-exec"
-    {
-        return Some(make(
-            AgentId::CursorCli,
-            "Cursor CLI",
-            Signal::EnvVar {
-                name: "CURSOR_EXTENSION_HOST_ROLE",
-                value,
-            },
-        ));
-    }
-
-    // Special-cased combination match: older Cursor builds (pre ~v3.7) set
-    // CURSOR_TRACE_ID in every integrated terminal, including interactive
-    // human sessions. Agent mode is distinguished by the PAGER override
-    // Cursor applies when running commands itself.
-    if let Some(value) = nonempty(env("CURSOR_TRACE_ID"))
-        && env("PAGER").as_deref() == Some("head -n 10000 | cat")
-    {
-        return Some(make(
-            AgentId::Cursor,
-            "Cursor",
-            Signal::EnvVar {
-                name: "CURSOR_TRACE_ID",
-                value,
-            },
-        ));
-    }
-
-    // Special-cased substring match: Amazon Q Developer CLI appends itself
-    // to AWS_EXECUTION_ENV (e.g. "AmazonQ-For-CLI Version/1.16.0"), a var
-    // that other AWS runtimes also set.
-    if let Some(value) = nonempty(env("AWS_EXECUTION_ENV"))
-        && value.contains("AmazonQ-For-CLI")
-    {
-        return Some(make(
-            AgentId::AmazonQCli,
-            "Amazon Q Developer CLI",
-            Signal::EnvVar {
-                name: "AWS_EXECUTION_ENV",
-                value,
-            },
-        ));
-    }
-
-    // Special-cased combination match: Kiro CLI exports a pair of
-    // un-namespaced FIFO paths only while its agent is driving the command;
-    // either alone is too generic to count.
-    if let Some(value) = nonempty(env("AGENT_CONTEXT_OUT"))
-        && nonempty(env("AGENT_DISPLAY_OUT")).is_some()
-    {
-        return Some(make(
-            AgentId::Kiro,
-            "Kiro",
-            Signal::EnvVar {
-                name: "AGENT_CONTEXT_OUT",
-                value,
-            },
-        ));
-    }
-
-    // Special-cased substring match: OpenHands wraps every terminal prompt
-    // in a JSON metadata block whose literal markers ride along in the
-    // exported prompt vars.
-    for var in ["PS1", "PROMPT_COMMAND"] {
-        if let Some(value) = nonempty(env(var))
-            && value.contains("###PS1JSON###")
-        {
-            return Some(make(
-                AgentId::OpenHands,
-                "OpenHands",
-                Signal::EnvVar { name: var, value },
-            ));
-        }
-    }
-
-    for &(rule, id, name) in TOOL_VARS {
+    for &(rule, id) in RULES {
         if let Some((var, value)) = rule.read(&env) {
-            return Some(make(id, name, Signal::EnvVar { name: var, value }));
+            return Some(make(id, Signal::EnvVar { name: var, value }));
         }
     }
 
-    for &(path, id, name) in FILE_SIGNALS {
+    for &(path, id) in FILE_SIGNALS {
         if file_exists(path) {
-            return Some(make(id, name, Signal::File { path }));
+            return Some(make(id, Signal::File { path }));
         }
     }
 
     generic_fallback
+}
+
+/// Multi-agent detection with injectable lookups, returning all distinct
+/// detected agents in priority order.
+pub fn detect_all_with<E, F>(env: E, file_exists: F) -> Vec<Agent>
+where
+    E: Fn(&str) -> Option<String>,
+    F: Fn(&str) -> bool,
+{
+    explain_with(env, file_exists).matches
+}
+
+/// Full diagnostic detection with injectable lookups.
+pub fn explain_with<E, F>(env: E, file_exists: F) -> DetectionReport
+where
+    E: Fn(&str) -> Option<String>,
+    F: Fn(&str) -> bool,
+{
+    let mut matches: Vec<Agent> = Vec::new();
+    let mut signals: Vec<MatchedSignal> = Vec::new();
+    let mut ignored: Vec<IgnoredSignal> = Vec::new();
+    let mut fallbacks: Vec<(Agent, MatchedSignal)> = Vec::new();
+
+    let mut push_agent = |id: AgentId, signal: Signal, kind: SignalKind| {
+        let (refined_id, refinement_sig) = refine_agent(id, &env);
+        let refined = Agent {
+            id: refined_id,
+            name: refined_id.name(),
+            signal: signal.clone(),
+            session_id: session_id_for(refined_id, &env),
+            traceparent: nonblank(env(TRACEPARENT_VAR)),
+        };
+        signals.push(MatchedSignal {
+            agent: id,
+            signal,
+            kind,
+        });
+        if let Some((var, val)) = refinement_sig {
+            signals.push(MatchedSignal {
+                agent: refined_id,
+                signal: Signal::EnvVar {
+                    name: var,
+                    value: val,
+                },
+                kind: SignalKind::Refinement,
+            });
+        }
+        if !matches.iter().any(|existing| existing.id == refined.id) {
+            matches.push(refined);
+        }
+    };
+
+    // 1. Generic AI_AGENT / AGENT
+    for &var in GENERIC_VARS {
+        if let Some(raw) = env(var) {
+            if raw.trim().is_empty() {
+                ignored.push(IgnoredSignal {
+                    name: var,
+                    value: raw,
+                    reason: "blank generic value",
+                });
+                continue;
+            }
+            if is_falsy(&raw) {
+                ignored.push(IgnoredSignal {
+                    name: var,
+                    value: raw,
+                    reason: "explicitly falsy generic value",
+                });
+                continue;
+            }
+            let id = classify_generic_value(&raw);
+            if id.is_known() {
+                push_agent(
+                    id,
+                    Signal::EnvVar {
+                        name: var,
+                        value: raw,
+                    },
+                    SignalKind::Generic,
+                );
+            } else if var == "AGENT" && !is_truthy(&raw) {
+                ignored.push(IgnoredSignal {
+                    name: var,
+                    value: raw,
+                    reason: "unrecognized legacy AGENT value",
+                });
+            } else {
+                let signal = Signal::EnvVar {
+                    name: var,
+                    value: raw,
+                };
+                let agent = build_agent(AgentId::Unknown, signal.clone(), &env);
+                fallbacks.push((
+                    agent,
+                    MatchedSignal {
+                        agent: AgentId::Unknown,
+                        signal,
+                        kind: SignalKind::GenericFallback,
+                    },
+                ));
+            }
+        }
+    }
+
+    // 2. Unified declarative RULES
+    for &(rule, id) in RULES {
+        if let Some((var, value)) = rule.read(&env) {
+            push_agent(id, Signal::EnvVar { name: var, value }, SignalKind::ToolEnv);
+        }
+    }
+
+    // 3. Filesystem markers
+    for &(path, id) in FILE_SIGNALS {
+        if file_exists(path) {
+            push_agent(id, Signal::File { path }, SignalKind::File);
+        }
+    }
+
+    // 4. Generic fallbacks (only become primary when no specific rule matched)
+    for (agent, sig) in fallbacks {
+        signals.push(sig);
+        if matches.is_empty() {
+            matches.push(agent);
+        }
+    }
+
+    // 5. Helpful near-miss diagnostics for guarded / compound rules
+    collect_near_misses(&env, &mut ignored);
+
+    let primary = matches.first().cloned();
+    DetectionReport {
+        primary,
+        matches,
+        signals,
+        ignored,
+    }
+}
+
+fn collect_near_misses<E>(env: &E, ignored: &mut Vec<IgnoredSignal>)
+where
+    E: Fn(&str) -> Option<String>,
+{
+    for &(when, unless, reason) in NEAR_MISSES {
+        if let Some((name, value)) = when.read(env) {
+            if !unless.matches(env) {
+                ignored.push(IgnoredSignal {
+                    name,
+                    value,
+                    reason,
+                });
+            }
+        }
+    }
+}
+
+fn refine_agent<E>(id: AgentId, env: &E) -> (AgentId, Option<(&'static str, String)>)
+where
+    E: Fn(&str) -> Option<String>,
+{
+    for &(from, to, pred) in REFINEMENTS {
+        if id == from {
+            if let Some(matched) = pred.read(env) {
+                return (to, Some(matched));
+            }
+        }
+    }
+    (id, None)
+}
+
+fn build_agent<E>(id: AgentId, signal: Signal, env: &E) -> Agent
+where
+    E: Fn(&str) -> Option<String>,
+{
+    // Refine base identities when an overlay marker is present (e.g. Claude
+    // Code driven by Anthropic's Cowork desktop app).
+    let (id, _) = refine_agent(id, env);
+    Agent {
+        id,
+        name: id.name(),
+        signal,
+        session_id: session_id_for(id, env),
+        traceparent: nonblank(env(TRACEPARENT_VAR)),
+    }
 }
 
 /// Resolve the session/thread/trace id the given agent exposes via env vars,
@@ -562,16 +850,78 @@ fn session_id_for<E>(id: AgentId, env: &E) -> Option<String>
 where
     E: Fn(&str) -> Option<String>,
 {
-    let vars = SESSION_ID_VARS
+    id.session_rules()
         .iter()
-        .find(|(agent, _)| *agent == id)
-        .map(|(_, vars)| *vars)?;
-    vars.iter().find_map(|var| match id {
-        AgentId::DeepSeekHarness | AgentId::Hermes | AgentId::GrokBuild | AgentId::Pi => {
-            nonblank(env(var))
+        .find_map(|rule| rule.read(env).map(|(_, value)| value))
+}
+
+/// Returns all environment variable names consulted during detection (including
+/// generic vars, tool rules, session IDs, and `TRACEPARENT`).
+pub fn detection_env_vars() -> Vec<&'static str> {
+    DETECTION_ENV_VARS.to_vec()
+}
+
+/// Returns a copy of `env` with AI agent detection and session environment
+/// variables removed while preserving standard shell variables (`PATH`, `HOME`,
+/// `USER`, `TMPDIR`, etc.).
+///
+/// Shared variables such as `PS1`, `PROMPT_COMMAND`, `PAGER`, `AWS_EXECUTION_ENV`,
+/// and `OR_APP_NAME` are removed only when their value matches an agent signal.
+pub fn scrub_env(env: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let mut out = env.clone();
+    for &var in DETECTION_ENV_VARS {
+        if !SHARED_AMBIENT_VARS.contains(&var) {
+            out.remove(var);
         }
-        _ => nonempty(env(var)),
-    })
+    }
+    let lookup = |name: &str| env.get(name).cloned();
+    for &(var, pred) in SCRUB_CONDITIONAL_REMOVALS {
+        if pred.matches(&lookup) {
+            out.remove(var);
+        }
+    }
+    out
+}
+
+/// Scrubs inherited AI agent markers from `env` (via [`scrub_env`]) and sets
+/// `AI_AGENT` to `id`'s canonical slug so a child or simulated environment sees
+/// a clean, deterministic agent identity.
+pub fn impersonate_env(env: &BTreeMap<String, String>, id: AgentId) -> BTreeMap<String, String> {
+    let mut out = scrub_env(env);
+    out.insert(GENERIC_VARS[0].to_owned(), id.as_str().to_owned());
+    out
+}
+
+/// Removes AI agent detection and session environment variables from `cmd`
+/// while preserving standard shell variables (`PATH`, `HOME`, `USER`, `TMPDIR`,
+/// etc.).
+///
+/// Shared variables such as `PS1`, `PROMPT_COMMAND`, `PAGER`, `AWS_EXECUTION_ENV`,
+/// and `OR_APP_NAME` are removed only when the current process's value matches
+/// an agent signal. Useful for CLI integration tests that run inside an AI
+/// coding agent.
+#[cfg(feature = "std")]
+pub fn scrub_command(cmd: &mut Command) -> &mut Command {
+    for &var in DETECTION_ENV_VARS {
+        if !SHARED_AMBIENT_VARS.contains(&var) {
+            cmd.env_remove(var);
+        }
+    }
+    let lookup = |name: &str| env::var_os(name).map(|v| v.to_string_lossy().into_owned());
+    for &(var, pred) in SCRUB_CONDITIONAL_REMOVALS {
+        if pred.matches(&lookup) {
+            cmd.env_remove(var);
+        }
+    }
+    cmd
+}
+
+/// Scrubs inherited AI agent markers from `cmd` (via [`scrub_command`]) and sets
+/// `AI_AGENT` to `id`'s canonical slug so the child process sees a clean,
+/// deterministic agent environment.
+#[cfg(feature = "std")]
+pub fn impersonate_command(cmd: &mut Command, id: AgentId) -> &mut Command {
+    scrub_command(cmd).env(GENERIC_VARS[0], id.as_str())
 }
 
 fn nonempty(v: Option<String>) -> Option<String> {
@@ -582,98 +932,223 @@ fn nonblank(v: Option<String>) -> Option<String> {
     v.filter(|s| !s.trim().is_empty())
 }
 
+fn is_falsy(value: &str) -> bool {
+    let trimmed = value.trim();
+    FALSY_VALUES
+        .iter()
+        .any(|&v| trimmed.eq_ignore_ascii_case(v))
+}
+
 fn generic_value(v: Option<String>) -> Option<String> {
-    nonblank(v).filter(|s| {
-        !matches!(
-            s.trim().to_ascii_lowercase().as_str(),
-            "0" | "false" | "no" | "off"
-        )
-    })
+    nonblank(v).filter(|s| !is_falsy(s))
 }
 
 /// Bare true value of a generic var, naming no particular agent.
 fn is_truthy(value: &str) -> bool {
-    matches!(
-        value.trim().to_ascii_lowercase().as_str(),
-        "1" | "true" | "yes" | "on"
-    )
+    let trimmed = value.trim();
+    TRUTHY_VALUES
+        .iter()
+        .any(|&v| trimmed.eq_ignore_ascii_case(v))
 }
 
-/// Classify a generic `AGENT`/`AI_AGENT` value. The whole value is tried
-/// first because some vendors put separators inside the name itself (VS Code
-/// sets `AI_AGENT=github_copilot_vscode_agent`, which suffix-stripping would
-/// mangle into `github`); only then are version suffixes stripped.
-fn classify_generic_value(value: &str) -> (AgentId, &'static str) {
-    match classify_agent_value(value) {
-        (AgentId::Unknown, _) => classify_agent_value(agent_name_part(value)),
-        known => known,
+/// Classify a generic `AGENT`/`AI_AGENT` value.
+///
+/// Checked in stages:
+/// 1. Whole trimmed value (so vendor names containing underscores, such as
+///    `github_copilot_vscode_agent`, match intact).
+/// 2. Prefix before `@` (`name@version`, e.g. `v0@1.2.3` or
+///    `github_copilot_vscode_agent@1.2.3`).
+/// 3. Prefix before `_<digit>...` (`name_version_surface`, e.g.
+///    `claude-code_2.1.0_cli`, `devin_3000-11-1_agent`). Requiring a leading
+///    digit after `_` avoids mangling non-version underscore names like
+///    `AGENT=pi_worker_1` or `AI_AGENT=grok_build`.
+pub(crate) fn classify_generic_value(value: &str) -> AgentId {
+    let trimmed = value.trim();
+    let whole = classify_agent_value(trimmed);
+    if whole.is_known() {
+        return whole;
     }
+
+    let base = match trimmed.split_once('@') {
+        Some((head, _)) => {
+            let by_at = classify_agent_value(head);
+            if by_at.is_known() {
+                return by_at;
+            }
+            head
+        }
+        None => trimmed,
+    };
+
+    if let Some((head, tail)) = base.split_once('_') {
+        if tail.as_bytes().first().is_some_and(u8::is_ascii_digit) {
+            return classify_agent_value(head);
+        }
+    }
+
+    AgentId::Unknown
 }
 
-/// Extract the agent name from a generic var value. Strips the version
-/// suffixes in the wild: `name@version` (Vercel's @vercel/detect-agent
-/// convention, e.g. `v0@1.2.3`) and `name_version_surface` (Claude Code's
-/// AI_AGENT shape, e.g. `claude-code_2.1.0_cli`).
-fn agent_name_part(value: &str) -> &str {
-    let name = value.trim();
-    let name = name.split('@').next().unwrap_or(name);
-    name.split('_').next().unwrap_or(name)
-}
+#[cfg(feature = "serde")]
+mod serde_impl {
+    use super::{
+        Agent, AgentId, DetectionReport, IgnoredSignal, MatchedSignal, Signal, SignalKind,
+    };
+    use core::fmt;
+    use core::str::FromStr;
+    use serde::de::{self, Deserializer, Visitor};
+    use serde::ser::{SerializeStruct, Serializer};
+    use serde::{Deserialize, Serialize};
 
-fn classify_agent_value(value: &str) -> (AgentId, &'static str) {
-    match value.trim().to_ascii_lowercase().as_str() {
-        "goose" => (AgentId::Goose, "Goose"),
-        "amp" => (AgentId::Amp, "Amp"),
-        "claude" | "claude-code" | "claudecode" => (AgentId::ClaudeCode, "Claude Code"),
-        "cursor" => (AgentId::Cursor, "Cursor"),
-        "cursor-cli" => (AgentId::CursorCli, "Cursor CLI"),
-        "gemini" | "gemini-cli" => (AgentId::GeminiCli, "Gemini CLI"),
-        "codex" => (AgentId::Codex, "OpenAI Codex"),
-        "augment" | "augment-cli" => (AgentId::Augment, "Augment"),
-        "cline" => (AgentId::Cline, "Cline"),
-        "opencode" => (AgentId::OpenCode, "OpenCode"),
-        "trae" => (AgentId::Trae, "TRAE AI"),
-        "devin" => (AgentId::Devin, "Devin"),
-        "replit" => (AgentId::Replit, "Replit"),
-        "antigravity" => (AgentId::Antigravity, "Antigravity"),
-        // VS Code's Copilot agent mode sets this whole string as the name.
-        "github-copilot"
-        | "github-copilot-cli"
-        | "github_copilot_vscode_agent"
-        | "github_copilot_app_agent" => (AgentId::GitHubCopilot, "GitHub Copilot"),
-        "crush" => (AgentId::Crush, "Crush"),
-        "qwen" | "qwen-code" | "qwencode" => (AgentId::QwenCode, "Qwen Code"),
-        "iflow" | "iflow-cli" => (AgentId::IflowCli, "iFlow CLI"),
-        "amazonq" | "amazon-q" | "amazon-q-cli" => (AgentId::AmazonQCli, "Amazon Q Developer CLI"),
-        "roo" | "roo-code" | "roocode" => (AgentId::RooCode, "Roo Code"),
-        "cowork" => (AgentId::Cowork, "Claude Cowork"),
-        "codebuddy" => (AgentId::CodeBuddy, "CodeBuddy"),
-        "grok" | "grok-cli" => (AgentId::GrokCli, "Grok CLI"),
-        "grok-build" => (AgentId::GrokBuild, "Grok Build"),
-        "deepseek-harness" | "dsh" => (AgentId::DeepSeekHarness, "DeepSeek Harness"),
-        "hermes-agent" | "hermes" => (AgentId::Hermes, "Hermes Agent"),
-        "openclaw" => (AgentId::OpenClaw, "OpenClaw"),
-        "kilo-code" | "kilo" | "kilocode" => (AgentId::KiloCode, "Kilo Code"),
-        "junie" => (AgentId::Junie, "Junie"),
-        "vtcode" => (AgentId::VTCode, "VTCode"),
-        "warp" | "oz" => (AgentId::Warp, "Warp"),
-        "pi" => (AgentId::Pi, "Pi"),
-        "kiro" | "kiro-cli" => (AgentId::Kiro, "Kiro"),
-        "firebender" => (AgentId::Firebender, "Firebender"),
-        "openhands" => (AgentId::OpenHands, "OpenHands"),
-        "vecli" => (AgentId::VeCli, "veCLI"),
-        "v0" => (AgentId::V0, "v0"),
-        _ => (AgentId::Unknown, "AI agent"),
+    impl Serialize for AgentId {
+        fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            serializer.serialize_str(self.as_str())
+        }
+    }
+
+    impl<'de> Deserialize<'de> for AgentId {
+        fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            struct AgentIdVisitor;
+
+            impl Visitor<'_> for AgentIdVisitor {
+                type Value = AgentId;
+
+                fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                    formatter.write_str("a canonical AI agent slug, alias, or \"unknown\"")
+                }
+
+                fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
+                    AgentId::from_str(value).map_err(E::custom)
+                }
+            }
+
+            deserializer.deserialize_str(AgentIdVisitor)
+        }
+    }
+
+    impl Serialize for Signal {
+        fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            match self {
+                Signal::EnvVar { name, value } => {
+                    let mut state = serializer.serialize_struct("Signal", 3)?;
+                    state.serialize_field("type", "env")?;
+                    state.serialize_field("name", name)?;
+                    state.serialize_field("value", value)?;
+                    state.end()
+                }
+                Signal::File { path } => {
+                    let mut state = serializer.serialize_struct("Signal", 2)?;
+                    state.serialize_field("type", "file")?;
+                    state.serialize_field("path", path)?;
+                    state.end()
+                }
+            }
+        }
+    }
+
+    impl Serialize for SignalKind {
+        fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            let label = match self {
+                SignalKind::Generic => "generic",
+                SignalKind::Refinement => "refinement",
+                SignalKind::ToolEnv => "tool_env",
+                SignalKind::File => "file",
+                SignalKind::GenericFallback => "generic_fallback",
+            };
+            serializer.serialize_str(label)
+        }
+    }
+
+    impl<'de> Deserialize<'de> for SignalKind {
+        fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            struct SignalKindVisitor;
+
+            impl Visitor<'_> for SignalKindVisitor {
+                type Value = SignalKind;
+
+                fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                    formatter.write_str(
+                        "one of \"generic\", \"refinement\", \"tool_env\", \"file\", or \"generic_fallback\"",
+                    )
+                }
+
+                fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
+                    match value {
+                        "generic" => Ok(SignalKind::Generic),
+                        "refinement" => Ok(SignalKind::Refinement),
+                        "tool_env" => Ok(SignalKind::ToolEnv),
+                        "file" => Ok(SignalKind::File),
+                        "generic_fallback" => Ok(SignalKind::GenericFallback),
+                        other => Err(E::unknown_variant(
+                            other,
+                            &[
+                                "generic",
+                                "refinement",
+                                "tool_env",
+                                "file",
+                                "generic_fallback",
+                            ],
+                        )),
+                    }
+                }
+            }
+
+            deserializer.deserialize_str(SignalKindVisitor)
+        }
+    }
+
+    impl Serialize for Agent {
+        fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            let mut state = serializer.serialize_struct("Agent", 5)?;
+            state.serialize_field("id", &self.id)?;
+            state.serialize_field("name", self.name)?;
+            state.serialize_field("signal", &self.signal)?;
+            state.serialize_field("session_id", &self.session_id)?;
+            state.serialize_field("traceparent", &self.traceparent)?;
+            state.end()
+        }
+    }
+
+    impl Serialize for MatchedSignal {
+        fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            let mut state = serializer.serialize_struct("MatchedSignal", 3)?;
+            state.serialize_field("agent", &self.agent)?;
+            state.serialize_field("signal", &self.signal)?;
+            state.serialize_field("kind", &self.kind)?;
+            state.end()
+        }
+    }
+
+    impl Serialize for IgnoredSignal {
+        fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            let mut state = serializer.serialize_struct("IgnoredSignal", 3)?;
+            state.serialize_field("name", self.name)?;
+            state.serialize_field("value", &self.value)?;
+            state.serialize_field("reason", self.reason)?;
+            state.end()
+        }
+    }
+
+    impl Serialize for DetectionReport {
+        fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            let mut state = serializer.serialize_struct("DetectionReport", 4)?;
+            state.serialize_field("primary", &self.primary)?;
+            state.serialize_field("matches", &self.matches)?;
+            state.serialize_field("signals", &self.signals)?;
+            state.serialize_field("ignored", &self.ignored)?;
+            state.end()
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::HashMap;
+    use alloc::collections::BTreeSet;
+    use alloc::string::ToString;
 
     fn env_from(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> + use<> {
-        let map: HashMap<String, String> = pairs
+        let map: BTreeMap<String, String> = pairs
             .iter()
             .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
             .collect();
@@ -712,6 +1187,7 @@ mod tests {
         let agent = detect_with(env, |_| false).unwrap();
         assert_eq!(agent.id, AgentId::Unknown);
         assert_eq!(agent.name, "AI agent");
+        assert!(!agent.is_known());
     }
 
     #[test]
@@ -831,26 +1307,56 @@ mod tests {
 
     #[test]
     fn ai_agent_var_strips_version_suffixes() {
-        // Claude Code's shape: name_version_surface.
         let env = env_from(&[("AI_AGENT", "claude-code_2.1.0_cli")]);
         assert_eq!(detect_with(env, |_| false).unwrap().id, AgentId::ClaudeCode);
 
-        // Vercel's @vercel/detect-agent shape: name@version.
         let env = env_from(&[("AI_AGENT", "goose@1.2.3")]);
         assert_eq!(detect_with(env, |_| false).unwrap().id, AgentId::Goose);
 
-        // Claude Code's live shape puts dashes in the version segment.
         let env = env_from(&[("AI_AGENT", "claude-code_2-1-201_agent")]);
         assert_eq!(detect_with(env, |_| false).unwrap().id, AgentId::ClaudeCode);
     }
 
     #[test]
     fn vscode_copilot_underscore_name_classifies_whole() {
-        // VS Code sets a name with underscores *inside* it; suffix-stripping
-        // must not mangle it into "github".
-        let env = env_from(&[("AI_AGENT", "github_copilot_vscode_agent")]);
-        let agent = detect_with(env, |_| false).unwrap();
-        assert_eq!(agent.id, AgentId::GitHubCopilot);
+        for val in [
+            "github_copilot_vscode_agent",
+            "github_copilot_app_agent",
+            "github_copilot_cloud_agent",
+            "github_copilot_vscode_agent@1.2.3",
+        ] {
+            let env = env_from(&[("AI_AGENT", val)]);
+            let agent = detect_with(env, |_| false).unwrap();
+            assert_eq!(agent.id, AgentId::GitHubCopilot, "val={val}");
+        }
+    }
+
+    #[test]
+    fn devin_cli_ai_agent_version_suffix_classifies() {
+        let env = env_from(&[("AI_AGENT", "devin_3000-11-1_agent")]);
+        assert_eq!(detect_with(env, |_| false).unwrap().id, AgentId::Devin);
+    }
+
+    #[test]
+    fn non_version_underscore_names_do_not_split_into_short_aliases() {
+        for val in [
+            "pi_worker_1",
+            "v0_staging",
+            "oz_runner",
+            "amp_ci",
+            "dsh_node",
+        ] {
+            let env = env_from(&[("AGENT", val)]);
+            assert!(detect_with(env, |_| false).is_none(), "AGENT={val}");
+        }
+        for val in ["grok_build", "cursor_cli"] {
+            let env = env_from(&[("AI_AGENT", val)]);
+            assert_eq!(
+                detect_with(env, |_| false).unwrap().id,
+                AgentId::Unknown,
+                "AI_AGENT={val}"
+            );
+        }
     }
 
     #[test]
@@ -863,13 +1369,11 @@ mod tests {
 
     #[test]
     fn cowork_marker_refines_claude_code() {
-        // Via the tool var...
         let env = env_from(&[("CLAUDECODE", "1"), ("CLAUDE_CODE_IS_COWORK", "1")]);
         let agent = detect_with(env, |_| false).unwrap();
         assert_eq!(agent.id, AgentId::Cowork);
         assert_eq!(agent.name, "Claude Cowork");
 
-        // ...and via the generic var, which short-circuits before TOOL_VARS.
         let env = env_from(&[
             ("AI_AGENT", "claude-code_2-1-201_agent"),
             ("CLAUDE_CODE_IS_COWORK", "1"),
@@ -893,6 +1397,7 @@ mod tests {
         let agent = detect_with(env, |_| false).unwrap();
         assert_eq!(agent.id, AgentId::Cowork);
         assert_eq!(agent.session_id.as_deref(), Some("s-1"));
+        assert_eq!(agent.scoped_session_id().as_deref(), Some("cowork:s-1"));
     }
 
     #[test]
@@ -905,7 +1410,6 @@ mod tests {
 
     #[test]
     fn codebuddy_falls_back_to_claude_session_mirror() {
-        // CodeBuddy dual-writes CLAUDE_SESSION_ID (not CLAUDE_CODE_SESSION_ID).
         let env = env_from(&[("CODEBUDDY", "1"), ("CLAUDE_SESSION_ID", "cb-2")]);
         let agent = detect_with(env, |_| false).unwrap();
         assert_eq!(agent.id, AgentId::CodeBuddy);
@@ -914,13 +1418,12 @@ mod tests {
 
     #[test]
     fn vecli_marker_outranks_gemini_cli_var() {
-        // veCLI is a Gemini CLI fork and inherits GEMINI_CLI=1.
         let env = env_from(&[("VECLI_DIR", "/x"), ("GEMINI_CLI", "1")]);
         assert_eq!(detect_with(env, |_| false).unwrap().id, AgentId::VeCli);
     }
 
     #[test]
-    fn kiro_cli_detected_via_fifo_pair() {
+    fn kiro_cli_detected_via_fifo_pair_and_prefers_explicit_agent_path() {
         let env = env_from(&[
             ("AGENT_CONTEXT_OUT", "/tmp/a"),
             ("AGENT_DISPLAY_OUT", "/tmp/b"),
@@ -934,11 +1437,25 @@ mod tests {
                 value: "/tmp/a".to_string()
             }
         );
+
+        let env = env_from(&[
+            ("KIRO_AGENT_PATH", "/opt/kiro"),
+            ("AGENT_CONTEXT_OUT", "/tmp/a"),
+            ("AGENT_DISPLAY_OUT", "/tmp/b"),
+        ]);
+        let agent = detect_with(env, |_| false).unwrap();
+        assert_eq!(agent.id, AgentId::Kiro);
+        assert_eq!(
+            agent.signal,
+            Signal::EnvVar {
+                name: "KIRO_AGENT_PATH",
+                value: "/opt/kiro".to_string()
+            }
+        );
     }
 
     #[test]
     fn kiro_fifo_var_alone_is_ignored() {
-        // The pair is required; either var alone is too generic.
         for var in ["AGENT_CONTEXT_OUT", "AGENT_DISPLAY_OUT"] {
             let env = env_from(&[(var, "/tmp/a")]);
             assert!(detect_with(env, |_| false).is_none(), "var={var}");
@@ -970,8 +1487,6 @@ mod tests {
 
     #[test]
     fn truthy_agent_var_defers_to_tool_vars() {
-        // OpenCode sets AGENT=1 alongside its own markers; the specific
-        // marker must win over the generic truthy value.
         let env = env_from(&[("AGENT", "1"), ("OPENCODE", "1")]);
         let agent = detect_with(env, |_| false).unwrap();
         assert_eq!(agent.id, AgentId::OpenCode);
@@ -1007,22 +1522,16 @@ mod tests {
 
     #[test]
     fn amp_marker_outranks_claudecode_compat_var() {
-        // Amp sets CLAUDECODE=1 for compatibility.
         let env = env_from(&[("AMP_CURRENT_THREAD_ID", "t-1"), ("CLAUDECODE", "1")]);
         assert_eq!(detect_with(env, |_| false).unwrap().id, AgentId::Amp);
     }
 
     #[test]
     fn qwen_code_outranks_gemini_cli_var() {
-        // Qwen Code is a Gemini CLI fork.
         let env = env_from(&[("QWEN_CODE", "1"), ("GEMINI_CLI", "1")]);
         assert_eq!(detect_with(env, |_| false).unwrap().id, AgentId::QwenCode);
     }
 
-    /// Each fixture is the complete set of detection-relevant vars the agent
-    /// exports in the wild — including compat shims, inherited fork markers,
-    /// and mirrored vars — so any table reordering that breaks a real
-    /// environment fails here even if the per-var tests still pass.
     #[test]
     fn full_agent_environments_resolve_to_expected_identity() {
         type Case = (
@@ -1032,7 +1541,6 @@ mod tests {
         );
         let cases: &[Case] = &[
             (
-                // Amp ships Claude Code compat plus the generic var.
                 "amp",
                 &[
                     ("AGENT", "amp"),
@@ -1043,13 +1551,11 @@ mod tests {
                 AgentId::Amp,
             ),
             (
-                // Crush is the only agent shipping both generic conventions.
                 "crush",
                 &[("CRUSH", "1"), ("AGENT", "crush"), ("AI_AGENT", "crush")],
                 AgentId::Crush,
             ),
             (
-                // OpenCode's bare truthy AGENT=1 must lose to its own markers.
                 "opencode",
                 &[("AGENT", "1"), ("OPENCODE", "1"), ("OPENCODE_PID", "123")],
                 AgentId::OpenCode,
@@ -1070,7 +1576,6 @@ mod tests {
                 AgentId::ClaudeCode,
             ),
             (
-                // Cowork = the full Claude Code env plus its own marker.
                 "cowork",
                 &[
                     ("AI_AGENT", "claude-code_2-1-201_agent"),
@@ -1082,7 +1587,6 @@ mod tests {
                 AgentId::Cowork,
             ),
             (
-                // CodeBuddy dual-writes CLAUDE_* mirrors alongside its own vars.
                 "codebuddy",
                 &[
                     ("CODEBUDDY", "1"),
@@ -1118,8 +1622,6 @@ mod tests {
                 AgentId::GitHubCopilot,
             ),
             (
-                // The extension-host special case must outrank CURSOR_AGENT,
-                // which only proves "some Cursor agent surface".
                 "cursor-cli",
                 &[
                     ("CURSOR_AGENT", "1"),
@@ -1129,7 +1631,6 @@ mod tests {
                 AgentId::CursorCli,
             ),
             (
-                // Legacy Grok CLI is still available by explicit assertion.
                 "grok-cli",
                 &[("AGENT", "grok-cli"), ("CLAUDE_PROJECT_DIR", "/p")],
                 AgentId::GrokCli,
@@ -1144,8 +1645,6 @@ mod tests {
 
     #[test]
     fn cowork_refinement_does_not_hijack_other_agents() {
-        // Amp sets CLAUDECODE=1 for compat; a Cowork marker inherited from an
-        // outer session must not rewrite an Amp identification.
         let env = env_from(&[
             ("AMP_CURRENT_THREAD_ID", "t-1"),
             ("CLAUDECODE", "1"),
@@ -1156,17 +1655,12 @@ mod tests {
 
     #[test]
     fn claude_mirror_vars_alone_do_not_trigger_claude_code() {
-        // CodeBuddy and Grok CLI write CLAUDE_SESSION_ID / CLAUDE_PROJECT_DIR
-        // as compat mirrors; those names must never become Claude Code
-        // detection signals or both agents would misclassify.
         let env = env_from(&[("CLAUDE_SESSION_ID", "x"), ("CLAUDE_PROJECT_DIR", "/p")]);
         assert!(detect_with(env, |_| false).is_none());
     }
 
     #[test]
     fn truthy_agent_var_defers_to_special_cases() {
-        // The Kiro combo and OpenHands prompt marker are checked before the
-        // AGENT=1 fallback resolves to Unknown.
         let env = env_from(&[
             ("AGENT", "1"),
             ("AGENT_CONTEXT_OUT", "/tmp/a"),
@@ -1243,20 +1737,24 @@ mod tests {
                 value: "abc123".to_string()
             }
         );
+
+        // Legacy Cursor fallback must not shadow explicit modern CLIs.
+        let env = env_from(&[
+            ("CURSOR_TRACE_ID", "abc123"),
+            ("PAGER", "head -n 10000 | cat"),
+            ("CURSOR_SANDBOX", "1"),
+        ]);
+        assert_eq!(detect_with(env, |_| false).unwrap().id, AgentId::CursorCli);
     }
 
     #[test]
     fn cursor_trace_id_alone_is_interactive_not_agent() {
-        // Older Cursor builds set CURSOR_TRACE_ID for human terminal
-        // sessions too; without the agent-mode PAGER override it must not
-        // count as an agent.
         let env = env_from(&[("CURSOR_TRACE_ID", "abc123")]);
         assert!(detect_with(env, |_| false).is_none());
     }
 
     #[test]
     fn cursor_agent_var_maps_to_generic_cursor() {
-        // CURSOR_AGENT is set by both the CLI and the IDE's agent terminals.
         let env = env_from(&[("CURSOR_AGENT", "1")]);
         let agent = detect_with(env, |_| false).unwrap();
         assert_eq!(agent.id, AgentId::Cursor);
@@ -1327,8 +1825,6 @@ mod tests {
 
     #[test]
     fn session_id_resolved_on_generic_var_path() {
-        // Claude Code identifies via AI_AGENT=claude-code_<ver>_agent, which
-        // short-circuits before TOOL_VARS; the session id must still resolve.
         let env = env_from(&[
             ("AI_AGENT", "claude-code_2.1.179_agent"),
             ("CLAUDE_CODE_SESSION_ID", "abc"),
@@ -1370,8 +1866,6 @@ mod tests {
             Some("T-primary")
         );
 
-        // AGENT_THREAD_ID is the documented fallback when the primary is unset.
-        // Amp still needs an identifying marker; AGENT=amp provides it.
         let env = env_from(&[("AGENT", "amp"), ("AGENT_THREAD_ID", "T-fallback")]);
         let agent = detect_with(env, |_| false).unwrap();
         assert_eq!(agent.id, AgentId::Amp);
@@ -1406,12 +1900,20 @@ mod tests {
     }
 
     #[test]
-    fn traceparent_surfaced_and_trace_id_parsed() {
+    fn traceparent_surfaced_and_parsed() {
         let tp = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
         let env = env_from(&[("CLAUDECODE", "1"), ("TRACEPARENT", tp)]);
         let agent = detect_with(env, |_| false).unwrap();
         assert_eq!(agent.traceparent.as_deref(), Some(tp));
         assert_eq!(agent.trace_id(), Some("0af7651916cd43dd8448eb211c80319c"));
+        assert_eq!(agent.parent_id(), Some("b7ad6b7169203331"));
+        assert_eq!(agent.trace_sampled(), Some(true));
+
+        let unsampled = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00";
+        let agent = Detector::from_env([("CLAUDECODE", "1"), ("TRACEPARENT", unsampled)])
+            .detect()
+            .unwrap();
+        assert_eq!(agent.trace_sampled(), Some(false));
     }
 
     #[test]
@@ -1420,12 +1922,12 @@ mod tests {
         let agent = detect_with(env, |_| false).unwrap();
         assert_eq!(agent.traceparent, None);
         assert_eq!(agent.trace_id(), None);
+        assert_eq!(agent.parent_id(), None);
+        assert_eq!(agent.trace_sampled(), None);
     }
 
     #[test]
     fn traceparent_read_for_any_detected_agent() {
-        // It's a standard var, not agent-specific: surfaced even for agents
-        // that never set it themselves but inherited it from the shell.
         let tp = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
         let env = env_from(&[("AGENT", "goose"), ("TRACEPARENT", tp)]);
         let agent = detect_with(env, |_| false).unwrap();
@@ -1438,15 +1940,36 @@ mod tests {
         for bad in [
             "garbage",
             "00-tooshort-b7ad6b7169203331-01",
-            // all-zero trace-id is invalid per the spec
             "00-00000000000000000000000000000000-b7ad6b7169203331-01",
-            // non-hex digit in the trace-id
             "00-0af7651916cd43dd8448eb211c80319g-b7ad6b7169203331-01",
+            "00-0AF7651916CD43DD8448EB211C80319C-b7ad6b7169203331-01",
+            "-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+            "ff-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+            "00-0af7651916cd43dd8448eb211c80319c",
+            "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331",
+            "00-0af7651916cd43dd8448eb211c80319c-0000000000000000-01",
+            "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-ZZ",
+            "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01-extra",
         ] {
             let env = env_from(&[("CLAUDECODE", "1"), ("TRACEPARENT", bad)]);
             let agent = detect_with(env, |_| false).unwrap();
             assert_eq!(agent.trace_id(), None, "traceparent={bad}");
+            assert_eq!(agent.parent_id(), None, "traceparent={bad}");
+            assert_eq!(agent.trace_sampled(), None, "traceparent={bad}");
         }
+    }
+
+    #[test]
+    fn traceparent_whitespace_only_is_ignored_and_future_version_allowed() {
+        let env = env_from(&[("CLAUDECODE", "1"), ("TRACEPARENT", "   \t ")]);
+        let agent = detect_with(env, |_| false).unwrap();
+        assert_eq!(agent.traceparent, None);
+        assert_eq!(agent.trace_id(), None);
+
+        let future_tp = "01-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01-extra";
+        let env = env_from(&[("CLAUDECODE", "1"), ("TRACEPARENT", future_tp)]);
+        let agent = detect_with(env, |_| false).unwrap();
+        assert_eq!(agent.trace_id(), Some("0af7651916cd43dd8448eb211c80319c"));
     }
 
     #[test]
@@ -1459,54 +1982,103 @@ mod tests {
     }
 
     #[test]
-    fn as_str_round_trips_through_agent_var() {
-        for id in [
-            AgentId::ClaudeCode,
-            AgentId::Cursor,
-            AgentId::CursorCli,
-            AgentId::GeminiCli,
-            AgentId::Codex,
-            AgentId::Augment,
-            AgentId::Cline,
-            AgentId::OpenCode,
-            AgentId::Trae,
-            AgentId::Goose,
-            AgentId::Amp,
-            AgentId::Devin,
-            AgentId::Replit,
-            AgentId::Antigravity,
-            AgentId::GitHubCopilot,
-            AgentId::Crush,
-            AgentId::QwenCode,
-            AgentId::IflowCli,
-            AgentId::AmazonQCli,
-            AgentId::RooCode,
-            AgentId::Cowork,
-            AgentId::CodeBuddy,
-            AgentId::GrokCli,
-            AgentId::GrokBuild,
-            AgentId::DeepSeekHarness,
-            AgentId::Hermes,
-            AgentId::OpenClaw,
-            AgentId::KiloCode,
-            AgentId::Junie,
-            AgentId::VTCode,
-            AgentId::Warp,
-            AgentId::Pi,
-            AgentId::Kiro,
-            AgentId::Firebender,
-            AgentId::OpenHands,
-            AgentId::VeCli,
-            AgentId::V0,
-        ] {
+    fn catalog_invariants_all_slugs_unique_valid_and_round_trip() {
+        let mut seen_slugs = BTreeSet::new();
+        let mut seen_aliases = BTreeSet::new();
+
+        for &id in AgentId::all() {
+            assert!(id.is_known());
             let slug = id.as_str();
-            let env = env_from(&[("AGENT", slug)]);
-            assert_eq!(
-                detect_with(env, |_| false).unwrap().id,
-                id,
-                "slug {slug} did not round-trip"
+            assert!(!slug.is_empty());
+            assert!(
+                slug.bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'),
+                "slug {slug} is not url-safe lowercase"
             );
+            assert!(seen_slugs.insert(slug), "duplicate slug {slug}");
+            assert!(!id.name().is_empty(), "empty display name for {slug}");
+
+            // Round-trip through AGENT env var, Display, AsRef<str>, and FromStr.
+            let env = env_from(&[("AGENT", slug)]);
+            let agent = detect_with(env, |_| false).unwrap();
+            assert_eq!(agent.id, id, "slug {slug} did not round-trip");
+            assert_eq!(agent.name, id.name());
+            assert_eq!(id.to_string(), slug);
+            assert_eq!(id.as_ref(), slug);
+            assert_eq!(slug.parse::<AgentId>().unwrap(), id);
+
+            // Every alias is unique across all agents and parses back cleanly.
+            assert_eq!(id.aliases().first().copied(), Some(slug));
+            for &alias in id.aliases() {
+                assert!(seen_aliases.insert(alias), "duplicate alias {alias}");
+                assert_eq!(alias.parse::<AgentId>().unwrap(), id);
+                assert_eq!(AgentId::from_generic_env(alias), Some(id));
+            }
         }
+
+        // Unknown round-trips through Display/FromStr, but is not known.
+        assert!(!AgentId::Unknown.is_known());
+        assert_eq!("unknown".parse::<AgentId>().unwrap(), AgentId::Unknown);
+        assert_eq!(AgentId::from_generic_env("unknown"), None);
+        assert!("definitely-not-an-agent".parse::<AgentId>().is_err());
+    }
+
+    #[test]
+    fn signal_display_formats_env_and_file() {
+        let env_sig = Signal::EnvVar {
+            name: "CLAUDECODE",
+            value: "1".to_string(),
+        };
+        assert_eq!(env_sig.to_string(), "env CLAUDECODE=1");
+        let file_sig = Signal::File {
+            path: "/opt/.devin",
+        };
+        assert_eq!(file_sig.to_string(), "file /opt/.devin");
+    }
+
+    #[test]
+    fn detector_builder_and_fast_path_agree() {
+        let mut map = BTreeMap::new();
+        map.insert("CLAUDECODE".to_string(), "1".to_string());
+        let detector = Detector::from_env(&map);
+        assert!(detector.is_ai_agent());
+        assert_eq!(detector.detect().unwrap().id, AgentId::ClaudeCode);
+
+        let empty: &[(&str, &str)] = &[];
+        let devin = Detector::from_env(empty).with_file_exists(|p| p == "/opt/.devin");
+        assert!(devin.is_ai_agent());
+        assert_eq!(devin.detect().unwrap().id, AgentId::Devin);
+        assert!(!devin.no_filesystem().is_ai_agent());
+    }
+
+    #[test]
+    fn detect_all_and_explain_surface_nested_agents_refinements_and_ignored() {
+        // Nested agent: outer Cursor + inner Claude Code + Cowork refinement + near-miss.
+        let report = Detector::from_env([
+            ("AI_AGENT", "cursor"),
+            ("CLAUDECODE", "1"),
+            ("CLAUDE_CODE_IS_COWORK", "1"),
+            ("AGENT", "false"),
+            ("CURSOR_TRACE_ID", "trace-only"),
+        ])
+        .explain();
+
+        assert_eq!(report.primary.as_ref().unwrap().id, AgentId::Cursor);
+        let ids: Vec<AgentId> = report.matches.iter().map(|a| a.id).collect();
+        assert_eq!(ids, alloc::vec![AgentId::Cursor, AgentId::Cowork]);
+        assert!(
+            report
+                .signals
+                .iter()
+                .any(|s| s.kind == SignalKind::Refinement && s.agent == AgentId::Cowork)
+        );
+        assert!(
+            report
+                .ignored
+                .iter()
+                .any(|i| i.name == "AGENT" && i.value == "false")
+        );
+        assert!(report.ignored.iter().any(|i| i.name == "CURSOR_TRACE_ID"));
     }
 
     #[test]
@@ -1540,5 +2112,362 @@ mod tests {
                 "val={val}"
             );
         }
+    }
+
+    #[test]
+    fn scrub_env_and_impersonate_env_work_in_no_std() {
+        let mut env = BTreeMap::new();
+        for (k, v) in [
+            ("CLAUDECODE", "1"),
+            ("CLAUDE_CODE_SESSION_ID", "s-1"),
+            ("PATH", "/usr/bin"),
+            ("HOME", "/home/alice"),
+            ("PAGER", "head -n 10000 | cat"),
+            ("PS1", "###PS1JSON###{}"),
+            ("AWS_EXECUTION_ENV", "AWS_Lambda_nodejs22.x"),
+            ("OR_APP_NAME", "Aider"),
+        ] {
+            env.insert(k.to_string(), v.to_string());
+        }
+        let scrubbed = scrub_env(&env);
+        assert!(!scrubbed.contains_key("CLAUDECODE"));
+        assert!(!scrubbed.contains_key("CLAUDE_CODE_SESSION_ID"));
+        assert!(!scrubbed.contains_key("PAGER"));
+        assert!(!scrubbed.contains_key("PS1"));
+        assert!(!scrubbed.contains_key("OR_APP_NAME"));
+        assert_eq!(scrubbed.get("PATH").map(String::as_str), Some("/usr/bin"));
+        assert_eq!(
+            scrubbed.get("HOME").map(String::as_str),
+            Some("/home/alice")
+        );
+        assert_eq!(
+            scrubbed.get("AWS_EXECUTION_ENV").map(String::as_str),
+            Some("AWS_Lambda_nodejs22.x")
+        );
+        assert!(Detector::from_env(&scrubbed).detect().is_none());
+
+        let impersonated = impersonate_env(&env, AgentId::KimiCode);
+        assert_eq!(
+            Detector::from_env(&impersonated).detect().unwrap().id,
+            AgentId::KimiCode
+        );
+    }
+}
+
+#[cfg(all(test, feature = "serde"))]
+mod serde_tests {
+    use super::*;
+    use alloc::string::ToString;
+    use serde::Deserialize;
+    use serde::de::value::{Error as DeError, StrDeserializer};
+    use serde::ser::{self, Serialize, SerializeSeq, SerializeStruct, Serializer};
+
+    #[derive(Debug)]
+    struct JsonError(String);
+
+    impl fmt::Display for JsonError {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str(&self.0)
+        }
+    }
+
+    impl core::error::Error for JsonError {}
+
+    impl ser::Error for JsonError {
+        fn custom<T: fmt::Display>(msg: T) -> Self {
+            Self(msg.to_string())
+        }
+    }
+
+    struct MiniJson {
+        out: String,
+    }
+
+    impl MiniJson {
+        fn to_string<T: Serialize + ?Sized>(value: &T) -> String {
+            let mut ser = Self { out: String::new() };
+            value.serialize(&mut ser).expect("serialization succeeds");
+            ser.out
+        }
+
+        fn push_str(&mut self, value: &str) {
+            self.out.push('"');
+            for c in value.chars() {
+                match c {
+                    '"' => self.out.push_str("\\\""),
+                    '\\' => self.out.push_str("\\\\"),
+                    c => self.out.push(c),
+                }
+            }
+            self.out.push('"');
+        }
+    }
+
+    struct SeqSer<'a> {
+        ser: &'a mut MiniJson,
+        first: bool,
+    }
+
+    impl SerializeSeq for SeqSer<'_> {
+        type Ok = ();
+        type Error = JsonError;
+
+        fn serialize_element<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), JsonError> {
+            if !self.first {
+                self.ser.out.push(',');
+            }
+            self.first = false;
+            value.serialize(&mut *self.ser)
+        }
+
+        fn end(self) -> Result<(), JsonError> {
+            self.ser.out.push(']');
+            Ok(())
+        }
+    }
+
+    struct StructSer<'a> {
+        ser: &'a mut MiniJson,
+        first: bool,
+    }
+
+    impl SerializeStruct for StructSer<'_> {
+        type Ok = ();
+        type Error = JsonError;
+
+        fn serialize_field<T: Serialize + ?Sized>(
+            &mut self,
+            key: &'static str,
+            value: &T,
+        ) -> Result<(), JsonError> {
+            if !self.first {
+                self.ser.out.push(',');
+            }
+            self.first = false;
+            self.ser.push_str(key);
+            self.ser.out.push(':');
+            value.serialize(&mut *self.ser)
+        }
+
+        fn end(self) -> Result<(), JsonError> {
+            self.ser.out.push('}');
+            Ok(())
+        }
+    }
+
+    impl<'a> Serializer for &'a mut MiniJson {
+        type Ok = ();
+        type Error = JsonError;
+        type SerializeSeq = SeqSer<'a>;
+        type SerializeTuple = ser::Impossible<(), JsonError>;
+        type SerializeTupleStruct = ser::Impossible<(), JsonError>;
+        type SerializeTupleVariant = ser::Impossible<(), JsonError>;
+        type SerializeMap = ser::Impossible<(), JsonError>;
+        type SerializeStruct = StructSer<'a>;
+        type SerializeStructVariant = ser::Impossible<(), JsonError>;
+
+        fn serialize_bool(self, v: bool) -> Result<(), JsonError> {
+            self.out.push_str(if v { "true" } else { "false" });
+            Ok(())
+        }
+        fn serialize_i8(self, _v: i8) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_i16(self, _v: i16) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_i32(self, _v: i32) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_i64(self, _v: i64) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_u8(self, _v: u8) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_u16(self, _v: u16) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_u32(self, _v: u32) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_u64(self, _v: u64) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_f32(self, _v: f32) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_f64(self, _v: f64) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_char(self, _v: char) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_str(self, v: &str) -> Result<(), JsonError> {
+            self.push_str(v);
+            Ok(())
+        }
+        fn serialize_bytes(self, _v: &[u8]) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_none(self) -> Result<(), JsonError> {
+            self.out.push_str("null");
+            Ok(())
+        }
+        fn serialize_some<T: Serialize + ?Sized>(self, value: &T) -> Result<(), JsonError> {
+            value.serialize(self)
+        }
+        fn serialize_unit(self) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_unit_struct(self, _name: &'static str) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_unit_variant(
+            self,
+            _n: &'static str,
+            _i: u32,
+            _v: &'static str,
+        ) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_newtype_struct<T: Serialize + ?Sized>(
+            self,
+            _n: &'static str,
+            _v: &T,
+        ) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_newtype_variant<T: Serialize + ?Sized>(
+            self,
+            _n: &'static str,
+            _i: u32,
+            _v: &'static str,
+            _val: &T,
+        ) -> Result<(), JsonError> {
+            unimplemented!()
+        }
+        fn serialize_seq(self, _len: Option<usize>) -> Result<Self::SerializeSeq, JsonError> {
+            self.out.push('[');
+            Ok(SeqSer {
+                ser: self,
+                first: true,
+            })
+        }
+        fn serialize_tuple(self, _len: usize) -> Result<Self::SerializeTuple, JsonError> {
+            unimplemented!()
+        }
+        fn serialize_tuple_struct(
+            self,
+            _n: &'static str,
+            _l: usize,
+        ) -> Result<Self::SerializeTupleStruct, JsonError> {
+            unimplemented!()
+        }
+        fn serialize_tuple_variant(
+            self,
+            _n: &'static str,
+            _i: u32,
+            _v: &'static str,
+            _l: usize,
+        ) -> Result<Self::SerializeTupleVariant, JsonError> {
+            unimplemented!()
+        }
+        fn serialize_map(self, _len: Option<usize>) -> Result<Self::SerializeMap, JsonError> {
+            unimplemented!()
+        }
+        fn serialize_struct(
+            self,
+            _name: &'static str,
+            _len: usize,
+        ) -> Result<Self::SerializeStruct, JsonError> {
+            self.out.push('{');
+            Ok(StructSer {
+                ser: self,
+                first: true,
+            })
+        }
+        fn serialize_struct_variant(
+            self,
+            _n: &'static str,
+            _i: u32,
+            _v: &'static str,
+            _l: usize,
+        ) -> Result<Self::SerializeStructVariant, JsonError> {
+            unimplemented!()
+        }
+    }
+
+    fn de_str<'de, T: Deserialize<'de>>(input: &'de str) -> Result<T, DeError> {
+        T::deserialize(StrDeserializer::<DeError>::new(input))
+    }
+
+    #[test]
+    fn agent_id_round_trips_all_variants_and_aliases() {
+        for &id in AgentId::all() {
+            let serialized = MiniJson::to_string(&id);
+            assert_eq!(serialized, format!("\"{}\"", id.as_str()));
+            let parsed: AgentId = de_str(id.as_str()).expect("canonical slug deserializes");
+            assert_eq!(parsed, id);
+        }
+
+        assert_eq!(MiniJson::to_string(&AgentId::Unknown), "\"unknown\"");
+        assert_eq!(de_str::<AgentId>("unknown").unwrap(), AgentId::Unknown);
+        assert_eq!(de_str::<AgentId>("claude").unwrap(), AgentId::ClaudeCode);
+        assert!(de_str::<AgentId>("definitely-not-an-agent").is_err());
+    }
+
+    #[test]
+    fn signal_kind_round_trips_all_variants() {
+        let cases = [
+            (SignalKind::Generic, "generic"),
+            (SignalKind::Refinement, "refinement"),
+            (SignalKind::ToolEnv, "tool_env"),
+            (SignalKind::File, "file"),
+            (SignalKind::GenericFallback, "generic_fallback"),
+        ];
+        for (kind, expected) in cases {
+            assert_eq!(MiniJson::to_string(&kind), format!("\"{expected}\""));
+            assert_eq!(de_str::<SignalKind>(expected).unwrap(), kind);
+        }
+        assert!(de_str::<SignalKind>("bogus").is_err());
+    }
+
+    #[test]
+    fn signal_and_agent_and_report_serialize_with_stable_schema() {
+        let env_sig = Signal::EnvVar {
+            name: "CLAUDECODE",
+            value: "1".to_string(),
+        };
+        assert_eq!(
+            MiniJson::to_string(&env_sig),
+            r#"{"type":"env","name":"CLAUDECODE","value":"1"}"#
+        );
+
+        let file_sig = Signal::File {
+            path: "/opt/.devin",
+        };
+        assert_eq!(
+            MiniJson::to_string(&file_sig),
+            r#"{"type":"file","path":"/opt/.devin"}"#
+        );
+
+        let report = Detector::from_env([
+            ("CLAUDECODE", "1"),
+            ("CLAUDE_CODE_SESSION_ID", "sess-42"),
+            ("AGENT", "false"),
+        ])
+        .explain();
+
+        let agent_json = MiniJson::to_string(report.primary.as_ref().unwrap());
+        assert_eq!(
+            agent_json,
+            r#"{"id":"claude-code","name":"Claude Code","signal":{"type":"env","name":"CLAUDECODE","value":"1"},"session_id":"sess-42","traceparent":null}"#
+        );
+
+        let report_json = MiniJson::to_string(&report);
+        assert!(report_json.contains(r#""primary":{"id":"claude-code""#));
+        assert!(report_json.contains(r#""kind":"tool_env""#));
+        assert!(report_json.contains(r#""ignored":[{"name":"AGENT","value":"false""#));
     }
 }

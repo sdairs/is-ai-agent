@@ -12,10 +12,10 @@
     "tool": "run_shell_command"
   },
   "opencode": {
-    "package": "opencode-ai",
-    "version": "1.18.32",
+    "package": "@opencode/cli",
+    "version": "2.4.6",
     "executable": "opencode",
-    "tool": "bash"
+    "tool": "shell"
   },
   "github-copilot": {
     "package": "@github/copilot",
@@ -33,24 +33,24 @@
   },
   "goose": {
     "package": "goose",
-    "version": "1.52.0",
+    "version": "1.62.0",
     "executable": "goose",
     "tool": "shell",
     "evidence": "provider",
     "assets": {
       "arm64": {
         "arch": "aarch64",
-        "sha256": "4584ba8840fc77c2f3e48758f45543c18f1c1293d704941a8eeb5220852ce653"
+        "sha256": "b82209c4400afb6b0ae325e224224e83317e54e8981891dccc877f05152a3582"
       },
       "x64": {
         "arch": "x86_64",
-        "sha256": "fdc86653285a89f7dcad6e76736af1688ab2cde44661b089328b2fc40bb79f9f"
+        "sha256": "5ecc265257a7e8d032d6b46ddca654e42b57051bb9da7ea0e821bfae89c2108c"
       }
     }
   },
   "cline": {
     "package": "cline",
-    "version": "3.0.64",
+    "version": "3.0.76",
     "executable": "cline",
     "tool": "run_commands",
     "evidence": "provider"
@@ -132,5 +132,12 @@
         "sha256": "a2a3d2dbf20e1d925decd36cd6aad56c7341f8fc4fbff2d1eed9bf4db740b6d8"
       }
     }
+  },
+  "kimi-code": {
+    "package": "@moonshot-ai/kimi-code",
+    "version": "2.9.1",
+    "executable": "kimi",
+    "tool": "Bash",
+    "evidence": "provider"
   }
 }

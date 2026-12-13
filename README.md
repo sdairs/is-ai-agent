@@ -1,54 +1,305 @@
 # is-ai-agent
 
-Detect whether a CLI is being invoked by an AI coding agent, and identify which one.
+[![CI](https://github.com/sdairs/is-ai-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/sdairs/is-ai-agent/actions/workflows/ci.yml)
+[![Harness Lab](https://github.com/sdairs/is-ai-agent/actions/workflows/harness-tests.yml/badge.svg)](https://github.com/sdairs/is-ai-agent/actions/workflows/harness-tests.yml)
+[![crates.io](https://img.shields.io/crates/v/is-ai-agent.svg)](https://crates.io/crates/is-ai-agent)
+[![docs.rs](https://docs.rs/is-ai-agent/badge.svg)](https://docs.rs/is-ai-agent)
+[![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
+[![Dependencies](https://img.shields.io/badge/runtime%20deps-0-brightgreen.svg)](#languages--packages)
 
-Follows the [`AI_AGENT` environment variable proposal](https://github.com/agentsmd/agents.md/issues/136) (originally `AGENT`, which it keeps as a legacy fallback). Lets your CLI adapt its output — structured errors, more verbose tracebacks, no interactive prompts — when it's running under an agent rather than a human.
+Detect whether a CLI, library, or script is being run by an AI coding agent — and identify which one, its session ID, and its active W3C trace context. Follows the [`AI_AGENT` environment variable proposal](https://github.com/agentsmd/agents.md/issues/136) (with legacy `AGENT` fallback).
 
-Detection provides cooperative attribution from environment variables and a small filesystem check. Inherited markers do not prove that a model initiated this particular command, and no match does not prove a human caller. It identifies the harness, not the model selected inside it.
+- **Adapt CLI output automatically** — drop spinners, pagers, and interactive prompts; emit structured errors or JSON when an agent is driving.
+- **Correlate sessions & traces** — attach agent ID, scoped session ID (`"<slug>:<session_id>"`), and W3C `traceparent` to outbound requests, logs, or telemetry.
+- **7 languages + standalone CLI, zero runtime dependencies** — native libraries for **Rust, Go, JavaScript/TypeScript, Python, Java 17, C# (.NET), and C++17**, plus a standalone binary for shell scripts, git hooks, and CI.
+- **Guaranteed cross-language parity** — every binding is generated from a single declarative specification ([`spec/rules.json`](spec/rules.json)) and verified against a shared conformance suite ([`spec/conformance.json`](spec/conformance.json)) and real captured agent environments.
 
-## Install
+**7 languages + CLI** · **79 supported agents** · **31 session ID sources** · **W3C `traceparent` support** · **Zero runtime dependencies** · **Verified weekly against real CLIs in Docker**
+
+## Languages & Packages
+
+| Language | Package / Install | Runtime Deps | Docs |
+| --- | --- | --- | --- |
+| **Rust** (MSRV 1.85, `#![no_std]`) | `cargo add is-ai-agent` | `0` (optional `serde`) | [docs.rs](https://docs.rs/is-ai-agent) · [Quickstart](#rust) |
+| **Go** (1.21+) | `go get github.com/sdairs/is-ai-agent` | `0` | [pkg.go.dev](https://pkg.go.dev/github.com/sdairs/is-ai-agent) · [Quickstart](#go) |
+| **JavaScript / TypeScript** (Node 18+, ESM+CJS) | `npm install @sdairs/is-ai-agent` | `0` | [`js/README.md`](js/README.md) · [Quickstart](#javascript--typescript) |
+| **Python** (3.9+, PEP 561 typed) | `pip install is-ai-agent` | `0` | [`python/README.md`](python/README.md) · [Quickstart](#python) |
+| **Java** (17+) | `io.github.sdairs:is-ai-agent:0.9.0` | `0` | [`java/README.md`](java/README.md) · [Quickstart](#java-17) |
+| **C# / .NET** (`netstandard2.1`, `net8.0`, NativeAOT) | `dotnet add package IsAiAgent` | `0` | [`csharp/README.md`](csharp/README.md) · [Quickstart](#c--net) |
+| **C++17** (header-only / single-header) | CMake `FetchContent` or `is_ai_agent.hpp` | `0` | [`cpp/README.md`](cpp/README.md) · [Quickstart](#c17) |
+| **CLI** (Linux, macOS, Windows) | `curl …/install.sh \| sh` / `mise` / `cargo` | static binary | [Command-line tool](#command-line-tool) |
+
+## Quickstart
+
+### Rust
+
+```sh
+cargo add is-ai-agent
+```
+
+Or add to `Cargo.toml` (optional `serde` feature adds `Serialize`/`Deserialize` while keeping zero default dependencies; disable default features for `#![no_std]` + `alloc`, `#![forbid(unsafe_code)]`):
 
 ```toml
 [dependencies]
-is-ai-agent = "0.7"
+is-ai-agent = "0.9"
+# is-ai-agent = { version = "0.9", features = ["serde"] }
+# is-ai-agent = { version = "0.9", default-features = false }
 ```
+
+```rust
+use is_ai_agent::{detect, is_ai_agent};
+
+if is_ai_agent() {
+    // disable spinners, pagers, and interactive prompts
+}
+
+if let Some(agent) = detect() {
+    eprintln!("running under {} ({})", agent.name, agent.id.as_str());
+
+    if let Some(session) = agent.scoped_session_id() {
+        eprintln!("session: {session}"); // e.g. "claude-code:<id>"
+    }
+    if let Some(trace_id) = agent.trace_id() {
+        eprintln!("trace: {trace_id}");
+    }
+}
+```
+
+### Go
+
+```sh
+go get github.com/sdairs/is-ai-agent
+```
+
+```go
+package main
+
+import (
+	"fmt"
+
+	isaiagent "github.com/sdairs/is-ai-agent"
+)
+
+func main() {
+	if isaiagent.IsAIAgent() {
+		// disable spinners, pagers, and interactive prompts
+	}
+
+	if agent, ok := isaiagent.Detect(); ok {
+		fmt.Printf("running under %s (%s)\n", agent.Name, agent.ID)
+		if session, ok := agent.ScopedSessionID(); ok {
+			fmt.Printf("session: %s\n", session)
+		}
+		if traceID, ok := agent.TraceID(); ok {
+			fmt.Printf("trace: %s\n", traceID)
+		}
+	}
+}
+```
+
+### JavaScript / TypeScript
+
+```sh
+npm install @sdairs/is-ai-agent
+```
+
+```ts
+import { detect, isAiAgent } from "@sdairs/is-ai-agent";
+
+if (isAiAgent()) {
+  // disable spinners, pagers, and interactive prompts
+}
+
+const agent = detect();
+if (agent) {
+  console.error(`running under ${agent.name} (${agent.id})`);
+  if (agent.sessionId) {
+    console.error(`session: ${agent.scopedSessionId()}`);
+  }
+  if (agent.traceId()) {
+    console.error(`trace: ${agent.traceId()}`);
+  }
+}
+```
+
+Supports dual ESM (`import`) and CommonJS (`require("@sdairs/is-ai-agent")`), Node 18+, Bun, Deno, and Edge/browser runtimes (via `Detector.fromEnv(...)`). See [`js/README.md`](js/README.md).
+
+### Python
+
+```sh
+pip install is-ai-agent
+```
+
+```python
+import is_ai_agent
+
+if is_ai_agent.is_ai_agent():
+    # disable spinners, pagers, and interactive prompts
+    ...
+
+agent = is_ai_agent.detect()
+if agent is not None:
+    print(f"running under {agent.name} ({agent.id.slug})")
+    if agent.session_id:
+        print(f"session: {agent.scoped_session_id()}")
+    if agent.trace_id():
+        print(f"trace: {agent.trace_id()}")
+```
+
+Pure Python 3.9+ standard library with PEP 561 `py.typed` typing. See [`python/README.md`](python/README.md).
+
+### Java 17
+
+```xml
+<dependency>
+    <groupId>io.github.sdairs</groupId>
+    <artifactId>is-ai-agent</artifactId>
+    <version>0.9.0</version>
+</dependency>
+```
+
+```java
+import io.github.sdairs.isaiagent.IsAiAgent;
+
+if (IsAiAgent.isAiAgent()) {
+    // disable spinners, pagers, and interactive prompts
+}
+
+IsAiAgent.detect().ifPresent(agent -> {
+    System.err.printf("running under %s (%s)%n", agent.name(), agent.id().slug());
+    agent.scopedSessionId().ifPresent(s -> System.err.println("session: " + s));
+    agent.traceId().ifPresent(t -> System.err.println("trace: " + t));
+});
+```
+
+See [`java/README.md`](java/README.md) for Gradle, diagnostics (`explain()`), and `ProcessBuilder` scrubbing/impersonation.
+
+### C# / .NET
+
+```sh
+dotnet add package IsAiAgent
+```
+
+```csharp
+using System;
+using IsAiAgent;
+
+if (AgentDetector.IsAiAgent())
+{
+    // disable spinners, pagers, and interactive prompts
+}
+
+Agent? agent = AgentDetector.Detect();
+if (agent is not null)
+{
+    Console.Error.WriteLine($"running under {agent.Name} ({agent.Id.ToSlug()})");
+    if (agent.ScopedSessionId is not null)
+        Console.Error.WriteLine($"session: {agent.ScopedSessionId}");
+    if (agent.TraceId is not null)
+        Console.Error.WriteLine($"trace: {agent.TraceId}");
+}
+```
+
+Targets `netstandard2.1` and `net8.0` (NativeAOT-compatible). See [`csharp/README.md`](csharp/README.md).
+
+### C++17
+
+Use CMake `FetchContent` directly from this repository, or drop the amalgamated single header (`cpp/single_include/is_ai_agent.hpp`, also attached to every GitHub Release) into your project:
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(
+    is_ai_agent
+    GIT_REPOSITORY https://github.com/sdairs/is-ai-agent.git
+    GIT_TAG        v0.9.0
+)
+FetchContent_MakeAvailable(is_ai_agent)
+target_link_libraries(my_app PRIVATE is_ai_agent::is_ai_agent)
+```
+
+```cpp
+#include <iostream>
+#include "is_ai_agent/is_ai_agent.hpp" // or #include "is_ai_agent.hpp"
+
+if (is_ai_agent::is_ai_agent()) {
+    // disable spinners, pagers, and interactive prompts
+}
+
+if (const auto agent = is_ai_agent::detect()) {
+    std::cerr << "running under " << agent->name
+              << " (" << is_ai_agent::to_string(agent->id) << ")\n";
+    if (const auto scoped = agent->scoped_session_id()) {
+        std::cerr << "session: " << *scoped << "\n";
+    }
+    if (const auto trace_id = agent->trace_id()) {
+        std::cerr << "trace: " << *trace_id << "\n";
+    }
+}
+```
+
+Define `IS_AI_AGENT_NO_FILESYSTEM` to omit `<filesystem>` entirely. See [`cpp/README.md`](cpp/README.md).
 
 ## Command-line tool
 
-The crate also ships an `is-ai-agent` binary. Prebuilt binaries for Linux
-(musl, x86_64/aarch64), macOS (x86_64/aarch64) and Windows (x86_64/aarch64)
-are attached to each [GitHub release](https://github.com/sdairs/is-ai-agent/releases).
+### Install
 
 ```sh
-mise use -g github:sdairs/is-ai-agent   # or: cargo install is-ai-agent
+# Shell installer (macOS / Linux)
+curl -fsSL https://raw.githubusercontent.com/sdairs/is-ai-agent/main/install.sh | sh
+
+# mise
+mise use -g github:sdairs/is-ai-agent
+
+# Cargo
+cargo binstall is-ai-agent   # or: cargo install is-ai-agent
 ```
 
-It is silent by default and answers through its exit status:
+Prebuilt binaries for Linux (musl `x86_64`/`aarch64`), macOS (`x86_64`/`aarch64`), and Windows (`x86_64`/`aarch64`) — plus the C++17 single-header `is_ai_agent.hpp` — are attached to every [GitHub Release](https://github.com/sdairs/is-ai-agent/releases).
 
-| Exit | Meaning                 |
-| ---- | ----------------------- |
-| `0`  | an AI agent was detected |
-| `1`  | no AI agent was detected |
-| `2`  | usage error             |
+### Shell usage
+
+Silent by default — answers via exit code so it composes directly with shell conditionals:
 
 ```sh
-if is-ai-agent; then echo "i am AI"; fi
-```
+if is-ai-agent; then echo "running under an agent"; fi
+if is-ai-agent --is claude-code --is cowork; then echo "running under Claude"; fi
 
-`-o, --output [<FORMAT>]` prints details to stdout without changing the exit status.
-A bare `--output` defaults to `id`:
-
-| Format | Agent detected                                         | No agent                |
-| ------ | ------------------------------------------------------ | ----------------------- |
-| `id` (default) | `claude-code`                                  | _(nothing)_             |
-| `name` | `Claude Code`                                          | _(nothing)_             |
-| `text` | `Claude Code (claude-code) detected via env CLAUDECODE=1` | `no AI agent detected` |
-| `json` | full result (below)                                    | same keys, `null` values |
-
-```sh
-agent=$(is-ai-agent --output) && echo "running under $agent"
+agent=$(is-ai-agent -o) && echo "agent: $agent"
 is-ai-agent -o json | jq .
+is-ai-agent --explain
+is-ai-agent --from-env0 -o json < /proc/$$/environ
 ```
+
+| Exit | Meaning |
+| --- | --- |
+| `0` | An AI agent was detected (or matched `--is` / `--known` filters) |
+| `1` | No matching AI agent was detected |
+| `2` | Usage error |
+
+`-o, --output [<FORMAT>]` prints details to stdout without changing the exit status (bare `-o` defaults to `id`):
+
+| Format | Agent detected | No agent |
+| --- | --- | --- |
+| `id` (default) | `claude-code` | _(nothing)_ |
+| `name` | `Claude Code` | _(nothing)_ |
+| `text` | `Claude Code (claude-code) detected via env CLAUDECODE=1` | `no AI agent detected` |
+| `json` | Stable JSON object (schema below) | Same keys, `null` values |
+| `session-id` | Opaque session/thread/run ID | _(nothing)_ |
+| `trace-id` | W3C 32-hex trace ID | _(nothing)_ |
+| `signal` | `env CLAUDECODE=1` / `file /opt/.devin` | _(nothing)_ |
+
+Other flags:
+
+- `--explain` — show primary agent, session/trace metadata, all matched signals, nested agents, and ignored near-miss env vars (add `-o json` for JSON)
+- `--all` — emit all detected agents in priority order (JSON array with `-o json`)
+- `--is <AGENT>` — exit `0` only if the detected agent matches `<AGENT>` (repeatable; accepts slugs and aliases)
+- `--known` — exclude `AgentId::Unknown` fallbacks (`AGENT=1`, unrecognized `AI_AGENT`)
+- `--list` — list all 79 canonical agent slugs (or full JSON catalog with `-o json`)
+- `--from-env0` — read NUL-delimited `KEY=VALUE\0` entries from stdin (`env -0` or `/proc/$PID/environ`)
+- `--no-fs` — skip filesystem marker checks (`/opt/.devin`)
+- `-q, --quiet` — suppress stdout output
+
+JSON output schema (`signal` is `{"type":"file","path":"/opt/.devin"}` for filesystem signals):
 
 ```json
 {
@@ -62,161 +313,95 @@ is-ai-agent -o json | jq .
 }
 ```
 
-`signal` is `{"type":"file","path":"/opt/.devin"}` for filesystem signals.
+## Recipes
 
-## Usage
+### Testing your CLI inside an AI agent
+
+Running tests inside Claude Code, Cursor, or Codex leaks ambient agent variables into CLI integration test subprocesses, causing human-mode tests to silently execute in agent mode. Every language binding provides scrub and impersonate helpers (`scrub_command`/`impersonate_command` in Rust, `ScrubCommand`/`ImpersonateCommand` in Go, `scrubEnv`/`impersonateEnv` in JS/Python/C++, `IsAiAgent.scrub`/`impersonate` in Java, `AgentDetector.Scrub`/`Impersonate` in C#) that remove only detection and session variables without wiping `PATH`, `HOME`, or `TMPDIR`:
 
 ```rust
-use is_ai_agent::{detect, is_ai_agent};
+use std::process::Command;
+use is_ai_agent::{AgentId, impersonate_command, scrub_command};
 
-if is_ai_agent() {
-    // emit structured/agent-friendly output
-}
+let mut human_cmd = Command::new(env!("CARGO_BIN_EXE_my-cli"));
+scrub_command(&mut human_cmd);
 
-if let Some(agent) = detect() {
-    eprintln!("running under {}", agent.name);
-    // URL-safe slug, e.g. "claude-code"
-    let slug = agent.id.as_str();
-    // Opaque correlation id; its scope depends on the harness.
-    if let Some(session) = &agent.session_id {
-        eprintln!("session: {session}");
-    }
-    // Active W3C trace context, when present — forward it downstream.
-    if let Some(trace_id) = agent.trace_id() {
-        eprintln!("trace: {trace_id}");
-    }
-}
+let mut agent_cmd = Command::new(env!("CARGO_BIN_EXE_my-cli"));
+impersonate_command(&mut agent_cmd, AgentId::ClaudeCode);
 ```
 
-### Session id
+### Inspecting nested agents & debugging
 
-`Agent::session_id` surfaces a harness-provided correlation identifier. A downstream tool can attach it to outbound requests (headers, query comments), but session, thread, task and run identifiers have different lifetimes.
+When one agent runs inside another (for example, Claude Code inside a Cursor terminal), `is-ai-agent --explain` shows the winning identity, every matched signal, nested matches, and near-miss variables that were ignored:
 
-The value is opaque: pair it with `agent.id`, and account for the scope below before correlating. `None` means no supported identifier was available for the detected identity. Identity and metadata are read on every detection call; there is no cross-call session cache.
+```text
+primary: Claude Code (claude-code) via env CLAUDECODE=1
+session_id: c3bb91d6-b133-4b8f-8ef5-7b4824bf9e00
+trace_id: 0af7651916cd43dd8448eb211c80319c (sampled=true)
+all_matches:
+  - Claude Code (claude-code) via env CLAUDECODE=1
+  - Cursor (cursor) via env CURSOR_AGENT=1
+signals:
+  - [tool_env] claude-code via env CLAUDECODE=1
+  - [tool_env] claude-code via env CLAUDE_CODE_SESSION_ID=c3bb91d6-b133-4b8f-8ef5-7b4824bf9e00
+  - [tool_env] cursor via env CURSOR_AGENT=1
+ignored:
+  - AGENT=false (explicitly falsy generic value)
+```
 
-| Agent | Source env var | Notes |
-|---|---|---|
-| Claude Code / Claude Cowork | `CLAUDE_CODE_SESSION_ID` | Tool/hook children track `/clear`; long-lived MCP servers can retain their startup ID. See lifecycle notes below. |
-| CodeBuddy | `CODEBUDDY_SESSION_ID`, then `CLAUDE_SESSION_ID` | Dual-written to a `CLAUDE_*` mirror. |
-| OpenAI Codex | `CODEX_THREAD_ID` | Thread correlation only. `CODEX_SESSION_ID` identifies the shared root session and is not returned in this field. |
-| Amp | `AMP_CURRENT_THREAD_ID`, then `AGENT_THREAD_ID` | |
-| Qwen Code | `QWEN_CODE_SESSION_ID` | |
-| Cursor / Cursor CLI | `CURSOR_TRACE_ID` | Trace id; per-session vs per-command scope is undocumented, so correlation may fragment. |
-| GitHub Copilot | `COPILOT_AGENT_SESSION_ID`, then `COPILOT_AGENT_JOB_ID` | Job id is set by the Actions-based cloud coding agent. |
-| Warp | `OZ_RUN_ID` | Run id; scope undocumented, so correlation may fragment. |
-| Cline | `CLINE_TASK_ID` | |
-| Roo Code | `ROO_CODE_TASK_ID` | |
-| DeepSeek Harness | `DSH_SESSION_ID` | Nonblank, only after identity is established; the human web terminal also receives this variable. |
-| Hermes Agent | `HERMES_SESSION_ID` | Nonblank session ID, not `HERMES_SESSION_THREAD_ID` messaging-thread routing metadata. |
-| Grok Build | `GROK_SESSION_ID` | Nonblank; documented for tool commands and MCP servers since 1.0.4. |
-| Pi | `PI_SESSION_ID` | Nonblank; injected into agent shell-tool commands, not human `!` / `!!` commands. |
+Every language binding exposes `detect_all` / `detectAll` / `DetectAll` for all distinct matched agents in priority order, and `explain` / `Explain` for the full diagnostic `DetectionReport`.
 
-New session sources reject whitespace-only values and preserve accepted values exactly. `DSH_PTY_SESSION_ID`, `KILO_RUN_ID`, `HERMES_SESSION_THREAD_ID` and trace context are not substitutes for these session IDs. Junie's observed `MATTERHORN_SESSION_ID` remains a research lead. There is no `GEMINI_CLI_SESSION_ID` or `OPENCODE_SESSION_ID` rule.
+### Testing against captured environments
 
-With only `CODEX_SESSION_ID`, detection returns Codex with `session_id=None`; when `CODEX_THREAD_ID` is also present, the thread ID is returned. `CODEX_VERSION` and `CODEX_PERMISSION_PROFILE` are metadata, not identity rules or permission guarantees. See the [Codex subprocess contract](https://github.com/openai/codex/blob/ec4d27ae8088e67785fb6d913462c8433f99dd47/codex-rs/core/src/exec_env.rs#L13).
-
-For Claude, Bash/PowerShell tools and hooks receive the current conversation ID, including after `/clear`. A stdio MCP server keeps its spawn-time value; implicit resume/continue can leave it with a startup ID. Bridge/cloud IDs use different namespaces and are not substituted. The child marker covers tools, hooks and statusline commands, not stdio MCP servers; the broader `CLAUDECODE` marker can also appear in IDE terminals. See [Claude's environment reference](https://code.claude.com/docs/en/env-vars).
-
-Pi's CLI/RPC identity markers and shell-tool session injection have different scope: SDK embedding does not automatically set the former, and human shell commands do not receive the latter. See the [Pi environment contract](https://github.com/earendil-works/pi/blob/fde38ed7c2f64434beffc6c0ec3b9994cb89ae23/packages/coding-agent/docs/environment-variables.md).
-
-### Trace context
-
-When the agent runs under [OpenTelemetry tracing](https://www.w3.org/TR/trace-context/), it may publish a `TRACEPARENT` to its subprocesses. `Agent::traceparent` exposes the raw W3C value (forward it as a `traceparent` header to keep downstream requests on the same distributed trace), and `Agent::trace_id()` extracts just the 32-hex trace-id correlation key.
-
-`TRACEPARENT` is read after an identity matches; it is not itself an identity or session signal. It may be inherited from the ambient environment. Claude Code and Qwen Code both support propagation:
-
-- Claude requires telemetry and enhanced tracing (`CLAUDE_CODE_ENABLE_TELEMETRY=1` and `CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1`). For a custom `ANTHROPIC_BASE_URL`, additionally set `CLAUDE_CODE_PROPAGATE_TRACEPARENT=1`; the direct Anthropic route does not require that extra flag. See [Claude tracing](https://code.claude.com/docs/en/monitoring-usage#traces-beta).
-- Qwen Code gates propagation on telemetry and `outboundCorrelation.propagateTraceContext`. Its [shell context](https://github.com/QwenLM/qwen-code/blob/94104d5565b1d45de3d5e724215410fa26582ec7/packages/core/src/services/shellContextEnv.ts#L115) is prepared per session. A trace ID must not be treated as a conversation ID.
-
-For tests or callers that want to consult a captured environment instead of the live process, use `detect_with`:
+Every language binding supports constructing a pure `Detector` from an in-memory map (with filesystem checks disabled by default) or disabling filesystem checks on live inspection:
 
 ```rust
-use is_ai_agent::detect_with;
+use is_ai_agent::{AgentId, Detector};
 
-let agent = detect_with(
-    |name| if name == "AI_AGENT" { Some("goose".into()) } else { None },
-    |_| false,
-);
+let agent = Detector::from_env([("AI_AGENT", "goose")]).detect().unwrap();
+assert_eq!(agent.id, AgentId::Goose);
+
+let report = Detector::process().no_filesystem().explain();
 ```
 
 ## Detection order
 
-1. The standard `AI_AGENT` (the [agents.md proposal](https://github.com/agentsmd/agents.md/issues/136), also read first by [@vercel/detect-agent](https://www.npmjs.com/package/@vercel/detect-agent)) and then the legacy `AGENT` env var, when their value names a known agent. If both name known agents, `AI_AGENT` wins. Existing canonical slugs are `goose`, `amp`, `claude-code`, `cowork`, `cursor`, `cursor-cli`, `gemini-cli`, `codex`, `augment`, `cline`, `opencode`, `trae`, `devin`, `replit`, `antigravity`, `github-copilot`, `crush`, `qwen-code`, `iflow-cli`, `amazon-q-cli`, `roo-code`, `codebuddy`, `grok-cli`, `warp`, `pi`, `kiro`, `firebender`, `openhands`, `vecli`, and `v0`; the seven new slugs and aliases are below. Generic aliases are explicit caller assertions, not claims that vendors export every spelling. A known outer identity wins over an inner harness marker. Whole-name matching comes before existing `@version` / underscore suffix handling, so `github_copilot_vscode_agent`, the new `github_copilot_app_agent`, `goose@1.2.3`, and `claude-code_2-1-201_agent` classify correctly.
+1. **Standard `AI_AGENT`, then legacy `AGENT`** — when the value names a known agent (including `@version` and `_<digit>...` suffixes). Blank and falsy values (`0`, `false`, `no`, `off`) are ignored and do not suppress lower rules.
+2. **Tool-specific environment variables** — priority-ordered to disambiguate forks, compatibility shims, and outer sandboxes (e.g., Amp/CodeBuddy/Qoder/Droid before Claude Code; Qwen Code/veCLI before Gemini CLI; Kilo/MiMo before OpenCode; outer VMs and terminals last).
+3. **Filesystem markers** — `/opt/.devin`.
+4. **Generic fallback** — an unrecognized nonblank `AI_AGENT` name or bare truthy `AI_AGENT` / `AGENT` (`1`, `true`, `yes`, `on`) resolves to `AgentId::Unknown`. Unrecognized legacy `AGENT` values (like `AGENT=jenkins-01`) are ignored.
 
-   Blank/whitespace-only values and trimmed `0`, `false`, `no`, or `off` (case-insensitive) are ignored. They do not disable other detection: `AGENT=false` with `KILO=1` still identifies Kilo Code.
-2. Tool-specific env vars:
+> [!NOTE]
+> Detection provides **cooperative attribution**, not a security boundary. Inherited environment markers do not prove that a model initiated a specific command, and no match does not prove a human caller. Detection identifies the harness, not the underlying model.
 
-   New rules use the exact predicates below. **Exact** means case-sensitive, without trimming; **nonblank** rejects whitespace-only values and preserves the original matched value.
+See the [full detection reference](docs/detection.md) for every marker predicate, precedence rule, and intentional exclusion.
 
-   | Variant / display name | Canonical slug; extra generic aliases | Automatic detection | Evidence / scope |
-   |---|---|---|---|
-   | `DeepSeekHarness` / DeepSeek Harness | `deepseek-harness`; `dsh` | Exact `DSH_SHELL=1` | [Shell registry](https://github.com/deepseek-ai/deepseek-harness/blob/00102833dfaee1da9f48a3a8eae9d34005a75218/packages/shell/shell-env/src/index.ts#L156), [agent PTY](https://github.com/deepseek-ai/deepseek-harness/blob/00102833dfaee1da9f48a3a8eae9d34005a75218/packages/terminal/terminal-bash/src/index.ts#L64); inspected model tools and persistent terminal backend. |
-   | `Hermes` / Hermes Agent | `hermes-agent`; `hermes` | Exact `HERMES_AGENT=true`, then nonblank `HERMES_SESSION_ID` fallback | [Subprocess contract](https://github.com/NousResearch/hermes-agent/blob/07646a7f72773e08197ac138295fba8f317973d2/website/docs/reference/environment-variables.md#L899). |
-   | `OpenClaw` / OpenClaw | `openclaw` | Exact `OPENCLAW_SHELL=exec` | [Exec contract](https://github.com/openclaw/openclaw/blob/bab3136d3c6074faf0c91c409619969749885b7e/docs/tools/exec.md#L82); `tui-local`, `acp-client`, `acp` and other values do not match. |
-   | `GrokBuild` / Grok Build | `grok-build` | Nonblank `GROK_SESSION_ID` | [1.0.4 changelog](https://x.ai/build/changelog), tool commands and MCP servers. Separate from legacy Grok CLI and Grok Bot. |
-   | `KiloCode` / Kilo Code | `kilo-code`; `kilo`, `kilocode` | Exact `KILO=1`, before OpenCode | [CLI setup](https://github.com/Kilo-Org/kilocode/blob/640786b363b6f8b27d4e2ef5ad29dd014dae7c3c/packages/opencode/src/kilocode/cli/setup.ts#L82); inspected CLI, not every IDE surface. |
-   | `Junie` / Junie | `junie` | Nonblank `JUNIE_SHIM_PATH` | [Official launcher](https://github.com/JetBrains/junie/blob/a3765b65ff98812ed33244bd242193146d2ea847/templates/junie.shim.sh#L696); shim-launched ancestry, without a human-command distinction. No `JUNIE_DATA` fallback. |
-   | `VTCode` / VTCode | `vtcode` | Exact `VTCODE=1` | [Bootstrap](https://github.com/vinhnx/VTCode/blob/edad07882a01de96f116e949bd1cf611e020d449/src/main.rs#L149). |
+## Session IDs & W3C Trace Context
 
-   Existing identities gain exact `CLAUDE_CODE_CHILD_SESSION=1` before broader Claude markers, nonblank `CODEX_SESSION_ID` as a Codex fallback, and nonblank `PI_SESSION_ID` as a Pi fallback. Other retained rules are listed below. Unless a predicate is written explicitly, these legacy rules accept any nonempty value; this refresh does not certify or tighten every legacy rule.
+### Session id
 
-   | Variable | Agent |
-   |---|---|
-   | `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT`, `CLAUDE_CODE_SESSION_ID`, `CLAUDE_CODE_EXECPATH` | Claude Code |
-   | `CLAUDE_CODE_IS_COWORK` (refines any Claude Code identification when nonempty) | Claude Cowork |
-   | `CODEBUDDY`, `CODEBUDDY_SESSION_ID`, `CODEBUDDY_PROJECT_DIR` (checked before Claude Code — CodeBuddy mirrors some `CLAUDE_*` vars) | CodeBuddy |
-   | `CURSOR_AGENT` (set by both the CLI and the IDE's agent terminals) | Cursor |
-   | `CURSOR_TRACE_ID` *and* `PAGER=head -n 10000 \| cat` (older builds; the PAGER override distinguishes agent mode from a human in Cursor's terminal) | Cursor |
-   | `CURSOR_SANDBOX`, `CURSOR_EXTENSION_HOST_ROLE=agent-exec` | Cursor CLI |
-   | `GEMINI_CLI` | Gemini CLI |
-   | `QWEN_CODE` | Qwen Code |
-   | `VECLI_SANDBOX`, `VECLI_DIR` (checked before `GEMINI_CLI` — veCLI is a Gemini CLI fork) | veCLI |
-   | `CODEX_THREAD_ID`, `CODEX_SANDBOX`, `CODEX_SANDBOX_NETWORK_DISABLED`, `CODEX_CI` | OpenAI Codex |
-   | `ANTIGRAVITY_AGENT`, `ANTIGRAVITY_PROJECT_ID` | Antigravity |
-   | `AUGMENT_AGENT` | Augment |
-   | `CLINE_ACTIVE`, `CLINE_TASK_ID` | Cline |
-   | `ROO_CODE_TASK_ID` | Roo Code |
-   | `CRUSH` | Crush |
-   | `IFLOW_CLI` | iFlow CLI |
-   | `OZ_RUN_ID` | Warp |
-   | `PI_CODING_AGENT` | Pi |
-   | `KIRO_AGENT_PATH` | Kiro |
-   | `AGENT_CONTEXT_OUT` *and* `AGENT_DISPLAY_OUT` (the Kiro CLI exports this FIFO pair only while its agent drives the command; either alone is too generic) | Kiro |
-   | `FIREBENDER_TERMINAL` | Firebender |
-   | `PS1` or `PROMPT_COMMAND` containing `###PS1JSON###` | OpenHands |
-   | `OPENCODE`, `OPENCODE_PID`, `OPENCODE_BIN_PATH`, `OPENCODE_SERVER`, `OPENCODE_APP_INFO`, `OPENCODE_MODES`, `OPENCODE_CLIENT` | OpenCode |
-   | `TRAE_AI_SHELL_ID` | TRAE AI |
-   | `GOOSE_TERMINAL` | Goose |
-   | `AMP_CURRENT_THREAD_ID` | Amp |
-   | `COPILOT_AGENT_SESSION_ID`, `COPILOT_AGENT`, `COPILOT_CLI`, `COPILOT_AGENT_JOB_ID` | GitHub Copilot |
-   | `AWS_EXECUTION_ENV` containing `AmazonQ-For-CLI` | Amazon Q Developer CLI |
+`session_id` extracts an opaque harness-provided correlation ID across **31 supported harnesses** (such as `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, `CURSOR_CONVERSATION_ID`, `AMP_CURRENT_THREAD_ID`, and `OPENCODE_SESSION_ID`). Use `scoped_session_id` (`"<slug>:<session_id>"`) to avoid cross-harness collisions. Values are read fresh on every call with no caching; lifetimes (conversation, thread, task, or run) vary by harness. See [`docs/detection.md#session-id`](docs/detection.md#session-id) for the full table and lifecycle notes.
 
-   Ordering disambiguates compatibility shims and forks: Amp and CodeBuddy precede Claude, Cowork refinement is preserved, Qwen Code and veCLI precede Gemini CLI, and Kilo precedes OpenCode. Known generic names still win over these markers; bare generic true values do not.
+### Trace context
 
-3. Filesystem signals:
+When a harness propagates OpenTelemetry [W3C Trace Context](https://www.w3.org/TR/trace-context/) via `TRACEPARENT` (e.g., Claude Code and Qwen Code), `traceparent` exposes the raw header for downstream forwarding, while `trace_id`, `parent_id`, and `trace_sampled` parse the validated fields. `TRACEPARENT` never establishes agent identity on its own. See [`docs/detection.md#trace-context`](docs/detection.md#trace-context).
 
-   | Path | Agent |
-   |---|---|
-   | `/opt/.devin` | Devin |
+## Supported agents
 
-4. An unknown nonblank `AI_AGENT` name, or a bare true (`1`, `true`, `yes`, `on`) `AI_AGENT` or `AGENT` value, as a last resort, resolving to `AgentId::Unknown`. An unknown `AGENT` name such as `AGENT=build-01` is ignored, because the name is generic enough to collide with unrelated tooling. Tool-specific and filesystem signals outrank it, so `AGENT=1`, `KILO=1`, and `OPENCODE=1` together identify Kilo Code.
+Covers **79 canonical agent slugs** across major ecosystems — including Claude Code / Cowork, OpenAI Codex, Cursor / Cursor CLI, Gemini CLI, GitHub Copilot, Amp, Goose, OpenCode, Kiro, Pi, Cline, Roo Code, Warp, Devin, Aider, Windsurf, Zed, Kimi Code, Hermes Agent, OpenClaw, Grok Build, fx, and 50+ more.
 
-The detected `Agent` carries the `Signal` that matched, so callers can see exactly *how* detection fired.
+Browse the auto-generated catalog in [`docs/agents.md`](docs/agents.md), or query it directly from the CLI with `is-ai-agent --list` / `is-ai-agent --list -o json`.
 
-### Intentional exclusions
+## Single source of truth & conformance
 
-`COPILOT_GITHUB_TOKEN`, `COPILOT_MODEL`, `COPILOT_ALLOW_ALL`, bare `REPL_ID`, and bare `GROK_AGENT` no longer trigger detection. Credentials, configuration and a workspace ID are insufficient; matching a token also copied it into the public/debug result. [`GROK_AGENT` is a profile selector](https://docs.x.ai/build/settings/reference#environment-variables). `GrokCli` and Replit remain available through their existing generic aliases (`grok` / `grok-cli` and `replit`). No `REPLIT_MODE` replacement is added.
+All 7 language implementations are driven from [`spec/rules.json`](spec/rules.json) via `python3 scripts/generate.py` and checked in CI by `python3 scripts/conformance.py`, which asserts 100% identical outputs across Rust, Go, JS/TS, Python, Java, C#, and C++ on both [`spec/conformance.json`](spec/conformance.json) and the real captured harness environments in [`tests/harnesses/inventory/observed.json`](tests/harnesses/inventory/observed.json).
 
-`DSH_SESSION_ID` alone is insufficient because the [human web terminal also receives it](https://github.com/deepseek-ai/deepseek-harness/blob/00102833dfaee1da9f48a3a8eae9d34005a75218/packages/api/terminal-controller/src/index.ts#L346). `DEEPSEEK_API_KEY`, `DSH_HOME`, `DSH_PROFILE`, and `DSH_PROFILE_DIR` are not identity rules. The inspected DeepSeek tools supply fresh tool-owned values; arbitrary plugin propagation is not assumed. Selecting a DeepSeek or Qwen model in another harness does not identify that harness as DeepSeek Harness or Qwen Code.
+Maintainers cutting releases across all ecosystems can follow [`docs/publishing.md`](docs/publishing.md).
 
-Qwen Live Harness delegates to other coding harnesses. Its settings and `QWEN_CODE_NO_RELAUNCH` do not establish Qwen Code execution or a separate Qwen Live identity; the underlying executor is identified when its own marker is present. No new model, version, root-session, confidence, or multi-match fields are added.
+## Verified weekly against real agent CLIs
 
-### Evidence and remaining gaps
-
-The [captured inventory](tests/harnesses/inventory/observed.json) records exact environments from real command tools using a scripted provider. The [harness README](tests/harnesses/README.md) explains how to replay it against the detector; the [discovery report](tests/harnesses/discovery.md) explains pinned versions, controls and limits. Six new identities were observed there: DeepSeek Harness, Hermes Agent, OpenClaw, Kilo Code, Junie and VTCode. Grok Build is supported from vendor documentation, without a live probe in this inventory. Source inspection and those controlled runs do not establish every installed version, operating system, IDE, human-command, nested or resumed-session path.
-
-Cline CLI's observed wrapper/connector variables also appear in a non-agent command control. Goose 1.52.0 exposes generic `AGENT_SESSION_ID`, while its provider/model variables are inherited configuration. Those observations do not justify new identity rules; both detection gaps remain. Junie's shim path identifies launcher ancestry, and the attempted interactive human-command control was inconclusive. The retained legacy rules remain subject to separate evidence review, as recorded in [issue #5](https://github.com/sdairs/is-ai-agent/issues/5).
+Detection rules drift as coding agents evolve. The [`tests/harnesses/`](tests/harnesses/README.md) lab runs unmodified agent CLIs inside Docker against a local scripted mock LLM gateway (no API keys or live inference) to capture each tool's exact shell-execution environment into [`tests/harnesses/inventory/observed.json`](tests/harnesses/inventory/observed.json). A weekly GitHub Actions workflow replays fresh releases against the detector and flags upstream environment changes automatically.
 
 ## License
 
-Dual-licensed under MIT or Apache-2.0, at your option.
+Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
