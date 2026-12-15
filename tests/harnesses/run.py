@@ -291,7 +291,7 @@ def run(args):
             if json.loads((control_dir / "control.json").read_text()) != control_record:
                 raise ValueError("Control file differs from process output")
             report["control"] = control_record
-            docker("create", "--name", agent, *common, "--network", "container:" + gateway if args.harness == "gemini-cli" else network,
+            docker("create", "--name", agent, *common, "--network", "container:" + gateway if args.harness in ("gemini-cli", "vtcode") else network,
                    "--mount", f"type=bind,src={agent_dir},dst=/artifacts", image, args.harness,
                    "Run exactly this command once using the shell tool, then stop. Do not set any environment variables, "
                    "edit files, or run any other command: " + command, *([nonce] if args.discover else []))

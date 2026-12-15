@@ -217,6 +217,6 @@ The [captured inventory](../tests/harnesses/inventory/observed.json) records exa
 - **Documentation- and source-backed rules** (such as Grok Build and many IDE/cloud harnesses) rely on vendor changelogs, official docs, or upstream source code without a live probe in the captured inventory. Controlled runs and source inspection do not cover every installed version, OS, IDE surface, human-command path, nested invocation, or resumed session.
 - **Known gaps**:
   - **Cline CLI**: Observed wrapper/connector variables also appear in a non-agent command control, leaving a CLI detection gap.
-  - **Goose**: Goose 1.52.0 (pinned in `harnesses.json`) exposes only generic `AGENT_SESSION_ID` plus inherited provider/model configuration; Goose 1.60.0+ restored `AGENT=goose` and `GOOSE_TERMINAL=1` for developer shell commands.
+  - **Goose (historical gap in 1.27–1.5x)**: Goose 1.27–1.5x exposed only generic `AGENT_SESSION_ID` plus inherited provider/model configuration; Goose 1.60.0+ restored `AGENT=goose` and `GOOSE_TERMINAL=1` for developer shell commands (verified in `observed.json` at Goose 1.63.0).
   - **Junie**: `JUNIE_SHIM_PATH` identifies launcher ancestry; interactive human-command controls remain inconclusive.
   - **Legacy rule evidence**: Older community-contributed rules remain subject to ongoing evidence review in [issue #5](https://github.com/sdairs/is-ai-agent/issues/5).

@@ -144,7 +144,9 @@ max_turns = 4
 [[custom_providers]]
 name = "harness-test"
 display_name = "Test provider"
-base_url = "http://gateway:8080/v1"
+# vtcode >= 0.190.0 requires HTTPS for non-loopback custom_providers.base_url,
+# so run.py shares the gateway container's network namespace (like gemini-cli).
+base_url = "http://127.0.0.1:8080/v1"
 api_key_env = "OPENAI_API_KEY"
 models = ["probe-model"]
 `);

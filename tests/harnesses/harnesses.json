@@ -33,18 +33,18 @@
   },
   "goose": {
     "package": "goose",
-    "version": "1.62.0",
+    "version": "1.63.0",
     "executable": "goose",
     "tool": "shell",
     "evidence": "provider",
     "assets": {
       "arm64": {
         "arch": "aarch64",
-        "sha256": "b82209c4400afb6b0ae325e224224e83317e54e8981891dccc877f05152a3582"
+        "sha256": "57a07d3ab07b18437fa2f85ad3a92157976564b6492f1e22bafcd494fa33bd77"
       },
       "x64": {
         "arch": "x86_64",
-        "sha256": "5ecc265257a7e8d032d6b46ddca654e42b57051bb9da7ea0e821bfae89c2108c"
+        "sha256": "802eb4904901987f5e1729dcc71af9c40be4f4adc42c26d17b8f2551cb7d80f6"
       }
     }
   },
@@ -118,18 +118,18 @@
   },
   "vtcode": {
     "package": "vtcode",
-    "version": "0.169.1",
+    "version": "0.191.1",
     "executable": "vtcode",
     "tool": "exec_command",
     "evidence": "provider",
     "assets": {
       "arm64": {
-        "url": "https://github.com/vinhnx/VTCode/releases/download/0.169.1/vtcode-0.169.1-aarch64-unknown-linux-gnu.tar.gz",
-        "sha256": "6341f9651b07df620fa161862dfaa3ae21a555d9279a2c01fa3f55a3819bf56b"
+        "url": "https://github.com/vinhnx/VTCode/releases/download/0.191.1/vtcode-0.191.1-aarch64-unknown-linux-gnu.tar.gz",
+        "sha256": "edbff7478412990d8a58076f6c6f72920bea3f52d19654ff91825b23a3aeea46"
       },
       "x64": {
-        "url": "https://github.com/vinhnx/VTCode/releases/download/0.169.1/vtcode-0.169.1-x86_64-unknown-linux-musl.tar.gz",
-        "sha256": "a2a3d2dbf20e1d925decd36cd6aad56c7341f8fc4fbff2d1eed9bf4db740b6d8"
+        "url": "https://github.com/vinhnx/VTCode/releases/download/0.191.1/vtcode-0.191.1-x86_64-unknown-linux-musl.tar.gz",
+        "sha256": "33d3135fb2c6255c7842718a4f26798e0726910e1e1e38d49ebde55675b6c6ec"
       }
     }
   },
