@@ -29,7 +29,7 @@ from is_ai_agent import (
 class TestAgentId(unittest.TestCase):
     def test_all_known_agents_round_trip(self) -> None:
         all_ids = AgentId.all()
-        self.assertEqual(len(all_ids), 79)
+        self.assertEqual(len(all_ids), 81)
         self.assertNotIn(AgentId.UNKNOWN, all_ids)
         for agent_id in all_ids:
             self.assertTrue(agent_id.is_known)

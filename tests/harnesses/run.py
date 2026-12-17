@@ -19,17 +19,44 @@ HARNESS = json.loads((HERE / "harnesses.json").read_text())
 GATEWAY_IMAGE = "python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
 BUILD_FILES = ["Cargo.toml", "Cargo.lock", "src/lib.rs", "src/generated.rs", "examples/detect.rs", "tests/harnesses/probe.rs",
                "tests/harnesses/install.mjs", "tests/harnesses/Dockerfile", "tests/harnesses/entrypoint.mjs", "tests/harnesses/discover.mjs", "tests/harnesses/harnesses.json"]
-MARKERS = {"PI_CODING_AGENT", "PI_SESSION_ID", "QWEN_CODE", "GEMINI_CLI",
-           "QWEN_CODE_SESSION_ID", "OPENCODE", "OPENCODE_SESSION_ID", "OPENCODE_PID",
-           "COPILOT_CLI", "COPILOT_AGENT", "COPILOT_AGENT_SESSION_ID", "CRUSH", "GOOSE_TERMINAL", "AGENT_SESSION_ID",
-           "CLINE_ACTIVE", "CLINE_TASK_ID", "CODEX_THREAD_ID", "CODEX_SESSION_ID", "CODEX_SANDBOX",
-           "CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ID", "DSH_SHELL", "DSH_SESSION_ID", "KILO", "OPENCLAW_SHELL", "HERMES_AGENT", "HERMES_SESSION_ID", "VTCODE", "JUNIE_SHIM_PATH", "MATTERHORN_SESSION_ID", "KIMI_CODE_SESSION_ID"}
-SESSIONS = {"PI_SESSION_ID", "QWEN_CODE_SESSION_ID", "OPENCODE_SESSION_ID", "AGENT_SESSION_ID", "COPILOT_AGENT_SESSION_ID", "CLINE_TASK_ID", "CODEX_THREAD_ID", "CLAUDE_CODE_SESSION_ID", "DSH_SESSION_ID", "HERMES_SESSION_ID", "KIMI_CODE_SESSION_ID"}
-EXECUTABLES = {"agent-probe", "node", "bash", "sh", "dash", "zsh", "goose", "cline", "pi", "qwen",
-               "opencode", "copilot", "crush", "codex", "claude", "gemini", "kimi", "other", "unavailable"}
+MARKERS = {
+    "PI_CODING_AGENT", "PI_SESSION_ID", "QWEN_CODE", "GEMINI_CLI",
+    "QWEN_CODE_SESSION_ID", "OPENCODE", "OPENCODE_SESSION_ID", "OPENCODE_PID",
+    "COPILOT_CLI", "COPILOT_AGENT", "COPILOT_AGENT_SESSION_ID", "CRUSH", "GOOSE_TERMINAL", "AGENT_SESSION_ID",
+    "CLINE_ACTIVE", "CLINE_TASK_ID", "CODEX_THREAD_ID", "CODEX_SESSION_ID", "CODEX_SANDBOX",
+    "CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ID", "DSH_SHELL", "DSH_SESSION_ID",
+    "KILO", "OPENCLAW_SHELL", "HERMES_AGENT", "HERMES_SESSION_ID", "VTCODE", "JUNIE_SHIM_PATH",
+    "MATTERHORN_SESSION_ID", "KIMI_CODE_SESSION_ID",
+    "FREEHAND_SESSION", "DEEPAGENTS_CODE", "FX_SESSION_ID", "FX_BIN", "VIBE_SESSION",
+    "OMPCODE", "OMP_BASH_SESSION", "PI_TOOL_CALL_ID", "LETTA_AGENT_ID", "LETTA_CONVERSATION_ID",
+    "AUTOHAND_CLI", "MIMOCODE", "MIMOCODE_PID", "CODEWHALE_AGENT_PROJECT", "CODEWHALE_AGENT_THREAD_ID",
+    "PS1", "PROMPT_COMMAND", "VECLI_SANDBOX", "VECLI_DIR", "IFLOW_CLI",
+    "CODEBUDDY", "CODEBUDDY_SESSION_ID", "CODEBUDDY_PROJECT_DIR",
+    "MAVIS_SESSION_TRANSFER_CLIENT", "__MAVIS_MCODE_TOOLS_BROKER_ENDPOINT",
+    "GROK_AGENT", "GROK_SESSION_ID", "DROID_CLI", "FACTORY_SESSION_ID", "DROID_PROTECTED_PID",
+    "ROO_CODE_TASK_ID", "ROO_ACTIVE", "ROO_CLI_RUNTIME", "APODEX_SESSION_ID",
+}
+SESSIONS = {
+    "PI_SESSION_ID", "QWEN_CODE_SESSION_ID", "OPENCODE_SESSION_ID", "AGENT_SESSION_ID",
+    "COPILOT_AGENT_SESSION_ID", "CLINE_TASK_ID", "CODEX_THREAD_ID", "CLAUDE_CODE_SESSION_ID",
+    "DSH_SESSION_ID", "HERMES_SESSION_ID", "KIMI_CODE_SESSION_ID",
+    "FX_SESSION_ID", "LETTA_CONVERSATION_ID", "CODEWHALE_AGENT_THREAD_ID",
+    "CODEBUDDY_SESSION_ID", "GROK_SESSION_ID", "FACTORY_SESSION_ID", "ROO_CODE_TASK_ID",
+    "APODEX_SESSION_ID",
+}
+EXECUTABLES = {
+    "agent-probe", "node", "bash", "sh", "dash", "zsh", "python", "python3",
+    "goose", "cline", "pi", "qwen", "opencode", "copilot", "crush", "codex", "claude", "gemini", "kimi",
+    "freehand", "pax", "deepagents-code", "dcode", "fx", "vibe", "omp", "letta", "autohand",
+    "mimo", "codewhale", "codew", "openhands", "vecli", "iflow", "codebuddy", "mcode", "grok",
+    "droid", "roo", "frontier-agent", "other", "unavailable",
+}
 
 
-EXACT_MARKERS = {"DSH_SHELL", "KILO", "OPENCLAW_SHELL", "HERMES_AGENT", "VTCODE"}
+EXACT_MARKERS = {
+    "DSH_SHELL", "KILO", "OPENCLAW_SHELL", "HERMES_AGENT", "VTCODE",
+    "DEEPAGENTS_CODE", "VIBE_SESSION", "OMPCODE", "AUTOHAND_CLI", "MIMOCODE", "GROK_AGENT",
+}
 
 def markdown_value(value):
     """Display complete JSON values without interpreting their Markdown/HTML."""
@@ -141,22 +168,61 @@ def library_version():
     return re.search(r'^version = "([^"]+)"', (ROOT / "Cargo.toml").read_text(), re.M)[1]
 
 
+def _discovery_redacted_match(observed, expected):
+    """Allow harnesses that scrub ephemeral broker secrets in stdout (<NAME>=<REDACTED>)."""
+    if (not isinstance(observed, dict) or not isinstance(expected, dict)
+            or expected.get("schema") != 3 or observed.get("schema") != 3
+            or set(observed) != {"schema", "nonce", "environment", "ancestry"}
+            or set(expected) != {"schema", "nonce", "environment", "ancestry"}
+            or observed["nonce"] != expected["nonce"]
+            or observed["ancestry"] != expected["ancestry"]):
+        return False
+    obs_env, exp_env = observed["environment"], expected["environment"]
+    if not isinstance(obs_env, dict) or not isinstance(exp_env, dict) or set(obs_env) != set(exp_env):
+        return False
+    for name, exp_info in exp_env.items():
+        obs_info = obs_env[name]
+        if obs_info == exp_info:
+            continue
+        if not (isinstance(obs_info, dict) and isinstance(exp_info, dict)
+                and obs_info.get("change") == exp_info.get("change") == "added"
+                and obs_info.get("nonblank") is True and exp_info.get("nonblank") is True
+                and obs_info.get("value") == f"{name}=<REDACTED>"):
+            return False
+    return True
+
+
 def output_matches(text, probe, depth=0):
     if depth > 8:
         return False
     if isinstance(text, (dict, list)):
-        if text == probe:
+        if text == probe or _discovery_redacted_match(text, probe):
             return True
         return any(output_matches(v, probe, depth + 1) for v in (text.values() if isinstance(text, dict) else text))
     if not isinstance(text, str):
         return False
+    decoder = json.JSONDecoder()
     for line in text.split("\n"):
         try:
-            value = json.JSONDecoder().raw_decode(line[line.index("{"):])[0]
+            value = decoder.raw_decode(line[line.index("{"):])[0]
             if output_matches(value, probe, depth + 1):
                 return True
         except ValueError:
             pass
+    # Some harnesses hard-wrap long single-line stdout (e.g. Grok Build at 2000 chars).
+    # Probe and discovery records are compact single-line JSON with escaped newlines,
+    # so stripping formatting newlines recovers the intact JSON object.
+    if "\n" in text:
+        unwrapped = text.replace("\r\n", "").replace("\n", "")
+        pos = 0
+        while (start := unwrapped.find("{", pos)) != -1:
+            try:
+                value, end = decoder.raw_decode(unwrapped, start)
+                if output_matches(value, probe, depth + 1):
+                    return True
+                pos = end
+            except ValueError:
+                pos = start + 1
     return False
 
 
@@ -291,7 +357,7 @@ def run(args):
             if json.loads((control_dir / "control.json").read_text()) != control_record:
                 raise ValueError("Control file differs from process output")
             report["control"] = control_record
-            docker("create", "--name", agent, *common, "--network", "container:" + gateway if args.harness == "gemini-cli" else network,
+            docker("create", "--name", agent, *common, "--network", "container:" + gateway if spec.get("loopback_gateway") else network,
                    "--mount", f"type=bind,src={agent_dir},dst=/artifacts", image, args.harness,
                    "Run exactly this command once using the shell tool, then stop. Do not set any environment variables, "
                    "edit files, or run any other command: " + command, *([nonce] if args.discover else []))

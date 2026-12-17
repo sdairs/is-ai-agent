@@ -14,7 +14,7 @@ Detect whether a CLI, library, or script is being run by an AI coding agent — 
 - **7 languages + standalone CLI, zero runtime dependencies** — native libraries for **Rust, Go, JavaScript/TypeScript, Python, Java 17, C# (.NET), and C++17**, plus a standalone binary for shell scripts, git hooks, and CI.
 - **Guaranteed cross-language parity** — every binding is generated from a single declarative specification ([`spec/rules.json`](spec/rules.json)) and verified against a shared conformance suite ([`spec/conformance.json`](spec/conformance.json)) and real captured agent environments.
 
-**7 languages + CLI** · **79 supported agents** · **31 session ID sources** · **W3C `traceparent` support** · **Zero runtime dependencies** · **Verified weekly against real CLIs in Docker**
+**7 languages + CLI** · **81 supported agents** · **32 session ID sources** · **W3C `traceparent` support** · **Zero runtime dependencies** · **Verified weekly against real CLIs in Docker**
 
 ## Languages & Packages
 
@@ -294,7 +294,7 @@ Other flags:
 - `--all` — emit all detected agents in priority order (JSON array with `-o json`)
 - `--is <AGENT>` — exit `0` only if the detected agent matches `<AGENT>` (repeatable; accepts slugs and aliases)
 - `--known` — exclude `AgentId::Unknown` fallbacks (`AGENT=1`, unrecognized `AI_AGENT`)
-- `--list` — list all 79 canonical agent slugs (or full JSON catalog with `-o json`)
+- `--list` — list all 81 canonical agent slugs (or full JSON catalog with `-o json`)
 - `--from-env0` — read NUL-delimited `KEY=VALUE\0` entries from stdin (`env -0` or `/proc/$PID/environ`)
 - `--no-fs` — skip filesystem marker checks (`/opt/.devin`)
 - `-q, --quiet` — suppress stdout output
@@ -380,7 +380,7 @@ See the [full detection reference](docs/detection.md) for every marker predicate
 
 ### Session id
 
-`session_id` extracts an opaque harness-provided correlation ID across **31 supported harnesses** (such as `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, `CURSOR_CONVERSATION_ID`, `AMP_CURRENT_THREAD_ID`, and `OPENCODE_SESSION_ID`). Use `scoped_session_id` (`"<slug>:<session_id>"`) to avoid cross-harness collisions. Values are read fresh on every call with no caching; lifetimes (conversation, thread, task, or run) vary by harness. See [`docs/detection.md#session-id`](docs/detection.md#session-id) for the full table and lifecycle notes.
+`session_id` extracts an opaque harness-provided correlation ID across **32 supported harnesses** (such as `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, `CURSOR_CONVERSATION_ID`, `AMP_CURRENT_THREAD_ID`, and `OPENCODE_SESSION_ID`). Use `scoped_session_id` (`"<slug>:<session_id>"`) to avoid cross-harness collisions. Values are read fresh on every call with no caching; lifetimes (conversation, thread, task, or run) vary by harness. See [`docs/detection.md#session-id`](docs/detection.md#session-id) for the full table and lifecycle notes.
 
 ### Trace context
 
@@ -388,7 +388,7 @@ When a harness propagates OpenTelemetry [W3C Trace Context](https://www.w3.org/T
 
 ## Supported agents
 
-Covers **79 canonical agent slugs** across major ecosystems — including Claude Code / Cowork, OpenAI Codex, Cursor / Cursor CLI, Gemini CLI, GitHub Copilot, Amp, Goose, OpenCode, Kiro, Pi, Cline, Roo Code, Warp, Devin, Aider, Windsurf, Zed, Kimi Code, Hermes Agent, OpenClaw, Grok Build, fx, and 50+ more.
+Covers **81 canonical agent slugs** across major ecosystems — including Claude Code / Cowork, OpenAI Codex, Cursor / Cursor CLI, Gemini CLI, GitHub Copilot, Amp, Goose, OpenCode, Kiro, Pi, Cline, Roo Code, Warp, Devin, Aider, Windsurf, Zed, Kimi Code, Hermes Agent, OpenClaw, Grok Build, fx, Freehand, Deep Agents, and 55+ more.
 
 Browse the auto-generated catalog in [`docs/agents.md`](docs/agents.md), or query it directly from the CLI with `is-ai-agent --list` / `is-ai-agent --list -o json`.
 

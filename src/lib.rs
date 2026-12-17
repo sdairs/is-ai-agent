@@ -980,9 +980,10 @@ pub(crate) fn classify_generic_value(value: &str) -> AgentId {
         None => trimmed,
     };
 
-    if let Some((head, tail)) = base.split_once('_') {
-        if tail.as_bytes().first().is_some_and(u8::is_ascii_digit) {
-            return classify_agent_value(head);
+    let bytes = base.as_bytes();
+    for (i, &b) in bytes.iter().enumerate() {
+        if b == b'_' && bytes.get(i + 1).is_some_and(u8::is_ascii_digit) {
+            return classify_agent_value(&base[..i]);
         }
     }
 
@@ -1315,6 +1316,15 @@ mod tests {
 
         let env = env_from(&[("AI_AGENT", "claude-code_2-1-201_agent")]);
         assert_eq!(detect_with(env, |_| false).unwrap().id, AgentId::ClaudeCode);
+
+        let env = env_from(&[("AI_AGENT", "claude_code_2-1-201_agent")]);
+        assert_eq!(detect_with(env, |_| false).unwrap().id, AgentId::ClaudeCode);
+
+        let env = env_from(&[("AI_AGENT", "github_copilot_vscode_agent_1.2.3")]);
+        assert_eq!(
+            detect_with(env, |_| false).unwrap().id,
+            AgentId::GitHubCopilot
+        );
     }
 
     #[test]

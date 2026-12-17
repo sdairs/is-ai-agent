@@ -110,7 +110,7 @@
   "$defs": {
     "env_var_name": {
       "type": "string",
-      "pattern": "^[A-Z][A-Z0-9_]*$"
+      "pattern": "^[A-Z_][A-Z0-9_]*$"
     },
     "enum_name": {
       "type": "string",

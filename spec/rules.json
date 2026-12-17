@@ -33,7 +33,8 @@
       "doc": "Anthropic's Claude Code CLI.",
       "aliases": [
         "claude",
-        "claudecode"
+        "claudecode",
+        "claude_code"
       ],
       "session_vars": [
         {
@@ -82,7 +83,8 @@
       "name": "Gemini CLI",
       "doc": "Google's Gemini CLI.",
       "aliases": [
-        "gemini"
+        "gemini",
+        "gemini_cli"
       ],
       "session_vars": []
     },
@@ -91,7 +93,10 @@
       "slug": "codex",
       "name": "OpenAI Codex",
       "doc": "OpenAI Codex CLI.",
-      "aliases": [],
+      "aliases": [
+        "codex-cli",
+        "codex_cli"
+      ],
       "session_vars": [
         {
           "op": "nonempty",
@@ -105,7 +110,8 @@
       "name": "Augment",
       "doc": "Augment Code agent.",
       "aliases": [
-        "augment-cli"
+        "augment-cli",
+        "auggie"
       ],
       "session_vars": []
     },
@@ -127,7 +133,9 @@
       "slug": "opencode",
       "name": "OpenCode",
       "doc": "OpenCode CLI / TUI.",
-      "aliases": [],
+      "aliases": [
+        "open_code"
+      ],
       "session_vars": [
         {
           "op": "nonblank",
@@ -208,6 +216,9 @@
       "name": "GitHub Copilot",
       "doc": "GitHub Copilot (VS Code, CLI, App, Cloud).",
       "aliases": [
+        "copilot",
+        "copilot-cli",
+        "github_copilot",
         "github-copilot-cli",
         "github_copilot_vscode_agent",
         "github_copilot_app_agent",
@@ -295,7 +306,9 @@
       "slug": "cowork",
       "name": "Claude Cowork",
       "doc": "Claude Code driven by Anthropic's Cowork desktop app.",
-      "aliases": [],
+      "aliases": [
+        "claude-cowork"
+      ],
       "session_vars": [
         {
           "op": "nonempty",
@@ -628,7 +641,12 @@
         "factory-droid",
         "factory"
       ],
-      "session_vars": []
+      "session_vars": [
+        {
+          "op": "nonblank",
+          "var": "FACTORY_SESSION_ID"
+        }
+      ]
     },
     {
       "enum_name": "OhMyPi",
@@ -710,10 +728,12 @@
       "enum_name": "DeepAgents",
       "slug": "deepagents",
       "name": "Deep Agents",
-      "doc": "LangChain Deep Agents Code (declaration-only via `AI_AGENT` / `AGENT`).",
+      "doc": "LangChain Deep Agents Code (`dcode`).",
       "aliases": [
         "deep-agents",
-        "deep-agents-code"
+        "deep-agents-code",
+        "deepagents-code",
+        "dcode"
       ],
       "session_vars": []
     },
@@ -943,6 +963,26 @@
       "doc": "AstrBot CLI.",
       "aliases": [],
       "session_vars": []
+    },
+    {
+      "enum_name": "Freehand",
+      "slug": "freehand",
+      "name": "Freehand",
+      "doc": "Microsoft Freehand coding agent harness.",
+      "aliases": [
+        "freehand-ai"
+      ],
+      "session_vars": []
+    },
+    {
+      "enum_name": "Pax",
+      "slug": "pax",
+      "name": "Pax",
+      "doc": "Pydantic AI Pax coding agent (declaration-only via `AI_AGENT` / `AGENT`).",
+      "aliases": [
+        "pydantic-ai-pax"
+      ],
+      "session_vars": []
     }
   ],
   "rules": [
@@ -1132,6 +1172,20 @@
       "agent": "droid",
       "predicate": {
         "op": "nonblank",
+        "var": "FACTORY_SESSION_ID"
+      }
+    },
+    {
+      "agent": "droid",
+      "predicate": {
+        "op": "nonblank",
+        "var": "DROID_PROTECTED_PID"
+      }
+    },
+    {
+      "agent": "droid",
+      "predicate": {
+        "op": "nonblank",
         "var": "FACTORY_PROJECT_DIR"
       }
     },
@@ -1163,6 +1217,45 @@
         "var": "MUSE_RELEASE_INFO"
       },
       "comment": "Meta Muse Code (coding CLI, distinct from personal agent Meta Muse)."
+    },
+    {
+      "agent": "grok-build",
+      "predicate": {
+        "op": "exact",
+        "var": "GROK_AGENT",
+        "value": "1"
+      },
+      "comment": "Grok Build forces GROK_AGENT=1 on agent-spawned terminals (distinct from non-\"1\" profile selectors) and supports Claude Code plugin compat, so it precedes Claude Code."
+    },
+    {
+      "agent": "grok-build",
+      "predicate": {
+        "op": "nonblank",
+        "var": "GROK_SESSION_ID"
+      }
+    },
+    {
+      "agent": "oh-my-pi",
+      "predicate": {
+        "op": "exact",
+        "var": "OMPCODE",
+        "value": "1"
+      },
+      "comment": "Oh My Pi injects CLAUDECODE=1 and exports PI_SESSION_ID, so it precedes both Claude Code and Pi."
+    },
+    {
+      "agent": "oh-my-pi",
+      "predicate": {
+        "op": "nonblank",
+        "var": "OMP_BASH_SESSION"
+      }
+    },
+    {
+      "agent": "oh-my-pi",
+      "predicate": {
+        "op": "nonblank",
+        "var": "PI_TOOL_CALL_ID"
+      }
     },
     {
       "agent": "cowork",
@@ -1373,13 +1466,6 @@
       }
     },
     {
-      "agent": "grok-build",
-      "predicate": {
-        "op": "nonblank",
-        "var": "GROK_SESSION_ID"
-      }
-    },
-    {
       "agent": "warp",
       "predicate": {
         "op": "nonempty",
@@ -1395,18 +1481,10 @@
       "comment": "MiniMax Code vendors pi-mono and previously embedded OpenCode."
     },
     {
-      "agent": "oh-my-pi",
+      "agent": "minimax-code",
       "predicate": {
         "op": "nonblank",
-        "var": "OMP_BASH_SESSION"
-      },
-      "comment": "Oh My Pi is a Pi fork that exports PI_SESSION_ID."
-    },
-    {
-      "agent": "oh-my-pi",
-      "predicate": {
-        "op": "nonblank",
-        "var": "PI_TOOL_CALL_ID"
+        "var": "__MAVIS_MCODE_TOOLS_BROKER_ENDPOINT"
       }
     },
     {
@@ -1429,7 +1507,14 @@
         "op": "nonempty",
         "var": "KIRO_AGENT_PATH"
       },
-      "comment": "Explicit KIRO_AGENT_PATH precedes Kiro's un-namespaced FIFO pair fallback."
+      "comment": "Explicit KIRO_AGENT_PATH and Kiro CLI 3.x KIRO_SESSION_ID precede Kiro's un-namespaced FIFO pair fallback."
+    },
+    {
+      "agent": "kiro",
+      "predicate": {
+        "op": "nonblank",
+        "var": "KIRO_SESSION_ID"
+      }
     },
     {
       "agent": "kiro",
@@ -1717,6 +1802,23 @@
         "op": "nonblank",
         "var": "FX_BIN"
       }
+    },
+    {
+      "agent": "deepagents",
+      "predicate": {
+        "op": "exact",
+        "var": "DEEPAGENTS_CODE",
+        "value": "1"
+      },
+      "comment": "LangChain Deep Agents Code sets DEEPAGENTS_CODE=1 in LocalShellBackend since v0.2.8."
+    },
+    {
+      "agent": "freehand",
+      "predicate": {
+        "op": "nonblank",
+        "var": "FREEHAND_SESSION"
+      },
+      "comment": "Microsoft Freehand sets FREEHAND_SESSION to the active session directory path in tool_bash."
     },
     {
       "agent": "aider",

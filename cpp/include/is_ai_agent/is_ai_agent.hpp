@@ -185,12 +185,9 @@ inline AgentId classify_generic_value(std::string_view value) {
         base = head;
     }
 
-    const std::size_t us_pos = base.find('_');
-    if (us_pos != std::string_view::npos) {
-        const std::string_view head = base.substr(0, us_pos);
-        const std::string_view tail = base.substr(us_pos + 1);
-        if (!tail.empty() && is_ascii_digit(tail[0])) {
-            return classify_agent_value(head);
+    for (std::size_t i = 0; i + 1 < base.size(); ++i) {
+        if (base[i] == '_' && is_ascii_digit(base[i + 1])) {
+            return classify_agent_value(base.substr(0, i));
         }
     }
 

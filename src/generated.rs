@@ -119,7 +119,7 @@ pub enum AgentId {
     ClawCode,
     /// Reasonix CLI (declaration-only via `AI_AGENT` / `AGENT`).
     Reasonix,
-    /// LangChain Deep Agents Code (declaration-only via `AI_AGENT` / `AGENT`).
+    /// LangChain Deep Agents Code (`dcode`).
     DeepAgents,
     /// Prime Intellect Prime Agent (declaration-only via `AI_AGENT` / `AGENT`).
     PrimeAgent,
@@ -167,6 +167,10 @@ pub enum AgentId {
     Windsurf,
     /// AstrBot CLI.
     AstrBot,
+    /// Microsoft Freehand coding agent harness.
+    Freehand,
+    /// Pydantic AI Pax coding agent (declaration-only via `AI_AGENT` / `AGENT`).
+    Pax,
     /// An agent signal was detected, but its specific identity is not known.
     Unknown,
 }
@@ -253,6 +257,8 @@ impl AgentId {
         AgentId::Jules,
         AgentId::Windsurf,
         AgentId::AstrBot,
+        AgentId::Freehand,
+        AgentId::Pax,
     ];
 
     /// Returns all known [`AgentId`] variants, excluding [`AgentId::Unknown`].
@@ -346,6 +352,8 @@ impl AgentId {
             AgentId::Jules => "jules",
             AgentId::Windsurf => "windsurf",
             AgentId::AstrBot => "astrbot",
+            AgentId::Freehand => "freehand",
+            AgentId::Pax => "pax",
             AgentId::Unknown => "unknown",
         }
     }
@@ -432,6 +440,8 @@ impl AgentId {
             AgentId::Jules => "Jules",
             AgentId::Windsurf => "Windsurf",
             AgentId::AstrBot => "AstrBot",
+            AgentId::Freehand => "Freehand",
+            AgentId::Pax => "Pax",
             AgentId::Unknown => "AI agent",
         }
     }
@@ -440,14 +450,14 @@ impl AgentId {
     /// starting with its canonical slug.
     pub const fn aliases(&self) -> &'static [&'static str] {
         match self {
-            AgentId::ClaudeCode => &["claude-code", "claude", "claudecode"],
+            AgentId::ClaudeCode => &["claude-code", "claude", "claudecode", "claude_code"],
             AgentId::Cursor => &["cursor"],
             AgentId::CursorCli => &["cursor-cli"],
-            AgentId::GeminiCli => &["gemini-cli", "gemini"],
-            AgentId::Codex => &["codex"],
-            AgentId::Augment => &["augment", "augment-cli"],
+            AgentId::GeminiCli => &["gemini-cli", "gemini", "gemini_cli"],
+            AgentId::Codex => &["codex", "codex-cli", "codex_cli"],
+            AgentId::Augment => &["augment", "augment-cli", "auggie"],
             AgentId::Cline => &["cline"],
-            AgentId::OpenCode => &["opencode"],
+            AgentId::OpenCode => &["opencode", "open_code"],
             AgentId::Trae => &["trae"],
             AgentId::Goose => &["goose"],
             AgentId::Amp => &["amp"],
@@ -456,6 +466,9 @@ impl AgentId {
             AgentId::Antigravity => &["antigravity"],
             AgentId::GitHubCopilot => &[
                 "github-copilot",
+                "copilot",
+                "copilot-cli",
+                "github_copilot",
                 "github-copilot-cli",
                 "github_copilot_vscode_agent",
                 "github_copilot_app_agent",
@@ -466,7 +479,7 @@ impl AgentId {
             AgentId::IflowCli => &["iflow-cli", "iflow"],
             AgentId::AmazonQCli => &["amazon-q-cli", "amazonq", "amazon-q"],
             AgentId::RooCode => &["roo-code", "roo", "roocode"],
-            AgentId::Cowork => &["cowork"],
+            AgentId::Cowork => &["cowork", "claude-cowork"],
             AgentId::CodeBuddy => &["codebuddy"],
             AgentId::GrokCli => &["grok-cli", "grok"],
             AgentId::GrokBuild => &["grok-build"],
@@ -507,7 +520,13 @@ impl AgentId {
             AgentId::SandBaseHarness => &["sandbase-harness", "sandbase"],
             AgentId::ClawCode => &["claw-code", "claw"],
             AgentId::Reasonix => &["reasonix", "deepseek-reasonix"],
-            AgentId::DeepAgents => &["deepagents", "deep-agents", "deep-agents-code"],
+            AgentId::DeepAgents => &[
+                "deepagents",
+                "deep-agents",
+                "deep-agents-code",
+                "deepagents-code",
+                "dcode",
+            ],
             AgentId::PrimeAgent => &["prime-agent"],
             AgentId::Jcode => &["jcode"],
             AgentId::Codebuff => &["codebuff", "freebuff"],
@@ -531,6 +550,8 @@ impl AgentId {
             AgentId::Jules => &["jules", "google-jules"],
             AgentId::Windsurf => &["windsurf", "cascade"],
             AgentId::AstrBot => &["astrbot"],
+            AgentId::Freehand => &["freehand", "freehand-ai"],
+            AgentId::Pax => &["pax", "pydantic-ai-pax"],
             AgentId::Unknown => &[],
         }
     }
@@ -619,7 +640,7 @@ impl AgentId {
             AgentId::MiniMaxCode => &[],
             AgentId::MuseCode => &[],
             AgentId::ZCode => &[Nonblank("ZCODE_SESSION_ID")],
-            AgentId::Droid => &[],
+            AgentId::Droid => &[Nonblank("FACTORY_SESSION_ID")],
             AgentId::OhMyPi => &[Nonblank("PI_SESSION_ID")],
             AgentId::Aider => &[],
             AgentId::Zed => &[],
@@ -651,6 +672,8 @@ impl AgentId {
             AgentId::Jules => &[],
             AgentId::Windsurf => &[],
             AgentId::AstrBot => &[],
+            AgentId::Freehand => &[],
+            AgentId::Pax => &[],
             AgentId::Unknown => &[],
         }
     }
@@ -658,14 +681,14 @@ impl AgentId {
 
 pub(crate) fn classify_agent_value(value: &str) -> AgentId {
     match value.trim().to_ascii_lowercase().as_str() {
-        "claude-code" | "claude" | "claudecode" => AgentId::ClaudeCode,
+        "claude-code" | "claude" | "claudecode" | "claude_code" => AgentId::ClaudeCode,
         "cursor" => AgentId::Cursor,
         "cursor-cli" => AgentId::CursorCli,
-        "gemini-cli" | "gemini" => AgentId::GeminiCli,
-        "codex" => AgentId::Codex,
-        "augment" | "augment-cli" => AgentId::Augment,
+        "gemini-cli" | "gemini" | "gemini_cli" => AgentId::GeminiCli,
+        "codex" | "codex-cli" | "codex_cli" => AgentId::Codex,
+        "augment" | "augment-cli" | "auggie" => AgentId::Augment,
         "cline" => AgentId::Cline,
-        "opencode" => AgentId::OpenCode,
+        "opencode" | "open_code" => AgentId::OpenCode,
         "trae" => AgentId::Trae,
         "goose" => AgentId::Goose,
         "amp" => AgentId::Amp,
@@ -673,6 +696,9 @@ pub(crate) fn classify_agent_value(value: &str) -> AgentId {
         "replit" => AgentId::Replit,
         "antigravity" => AgentId::Antigravity,
         "github-copilot"
+        | "copilot"
+        | "copilot-cli"
+        | "github_copilot"
         | "github-copilot-cli"
         | "github_copilot_vscode_agent"
         | "github_copilot_app_agent"
@@ -682,7 +708,7 @@ pub(crate) fn classify_agent_value(value: &str) -> AgentId {
         "iflow-cli" | "iflow" => AgentId::IflowCli,
         "amazon-q-cli" | "amazonq" | "amazon-q" => AgentId::AmazonQCli,
         "roo-code" | "roo" | "roocode" => AgentId::RooCode,
-        "cowork" => AgentId::Cowork,
+        "cowork" | "claude-cowork" => AgentId::Cowork,
         "codebuddy" => AgentId::CodeBuddy,
         "grok-cli" | "grok" => AgentId::GrokCli,
         "grok-build" => AgentId::GrokBuild,
@@ -717,7 +743,9 @@ pub(crate) fn classify_agent_value(value: &str) -> AgentId {
         "sandbase-harness" | "sandbase" => AgentId::SandBaseHarness,
         "claw-code" | "claw" => AgentId::ClawCode,
         "reasonix" | "deepseek-reasonix" => AgentId::Reasonix,
-        "deepagents" | "deep-agents" | "deep-agents-code" => AgentId::DeepAgents,
+        "deepagents" | "deep-agents" | "deep-agents-code" | "deepagents-code" | "dcode" => {
+            AgentId::DeepAgents
+        }
         "prime-agent" => AgentId::PrimeAgent,
         "jcode" => AgentId::Jcode,
         "codebuff" | "freebuff" => AgentId::Codebuff,
@@ -741,6 +769,8 @@ pub(crate) fn classify_agent_value(value: &str) -> AgentId {
         "jules" | "google-jules" => AgentId::Jules,
         "windsurf" | "cascade" => AgentId::Windsurf,
         "astrbot" => AgentId::AstrBot,
+        "freehand" | "freehand-ai" => AgentId::Freehand,
+        "pax" | "pydantic-ai-pax" => AgentId::Pax,
         _ => AgentId::Unknown,
     }
 }
@@ -784,11 +814,18 @@ pub(crate) const RULES: &[(EnvPredicate, AgentId)] = &[
     (Nonblank("ZCODE_RUNTIME_ENV"), AgentId::ZCode),
     (Nonblank("ZCODE_APP_VERSION"), AgentId::ZCode),
     (Nonblank("DROID_CLI"), AgentId::Droid),
+    (Nonblank("FACTORY_SESSION_ID"), AgentId::Droid),
+    (Nonblank("DROID_PROTECTED_PID"), AgentId::Droid),
     (Nonblank("FACTORY_PROJECT_DIR"), AgentId::Droid),
     (Nonblank("DROID_PROJECT_DIR"), AgentId::Droid),
     (Nonblank("DROID_PLUGIN_ROOT"), AgentId::Droid),
     (Nonblank("DROID_PLUGIN_DATA"), AgentId::Droid),
     (Nonblank("MUSE_RELEASE_INFO"), AgentId::MuseCode),
+    (Exact("GROK_AGENT", "1"), AgentId::GrokBuild),
+    (Nonblank("GROK_SESSION_ID"), AgentId::GrokBuild),
+    (Exact("OMPCODE", "1"), AgentId::OhMyPi),
+    (Nonblank("OMP_BASH_SESSION"), AgentId::OhMyPi),
+    (Nonblank("PI_TOOL_CALL_ID"), AgentId::OhMyPi),
     (Nonempty("CLAUDE_CODE_IS_COWORK"), AgentId::Cowork),
     (Exact("CLAUDE_CODE_CHILD_SESSION", "1"), AgentId::ClaudeCode),
     (Nonempty("CLAUDECODE"), AgentId::ClaudeCode),
@@ -821,17 +858,19 @@ pub(crate) const RULES: &[(EnvPredicate, AgentId)] = &[
     (Nonblank("ROO_CLI_RUNTIME"), AgentId::RooCode),
     (Nonempty("CRUSH"), AgentId::Crush),
     (Nonempty("IFLOW_CLI"), AgentId::IflowCli),
-    (Nonblank("GROK_SESSION_ID"), AgentId::GrokBuild),
     (Nonempty("OZ_RUN_ID"), AgentId::Warp),
     (
         Nonblank("MAVIS_SESSION_TRANSFER_CLIENT"),
         AgentId::MiniMaxCode,
     ),
-    (Nonblank("OMP_BASH_SESSION"), AgentId::OhMyPi),
-    (Nonblank("PI_TOOL_CALL_ID"), AgentId::OhMyPi),
+    (
+        Nonblank("__MAVIS_MCODE_TOOLS_BROKER_ENDPOINT"),
+        AgentId::MiniMaxCode,
+    ),
     (Nonempty("PI_CODING_AGENT"), AgentId::Pi),
     (Nonblank("PI_SESSION_ID"), AgentId::Pi),
     (Nonempty("KIRO_AGENT_PATH"), AgentId::Kiro),
+    (Nonblank("KIRO_SESSION_ID"), AgentId::Kiro),
     (
         All(&[Nonempty("AGENT_CONTEXT_OUT"), Nonempty("AGENT_DISPLAY_OUT")]),
         AgentId::Kiro,
@@ -878,6 +917,8 @@ pub(crate) const RULES: &[(EnvPredicate, AgentId)] = &[
     (Nonblank("FX_AGENT"), AgentId::Fx),
     (Nonblank("FX_PARENT_SESSION_ID"), AgentId::Fx),
     (Nonblank("FX_BIN"), AgentId::Fx),
+    (Exact("DEEPAGENTS_CODE", "1"), AgentId::DeepAgents),
+    (Nonblank("FREEHAND_SESSION"), AgentId::Freehand),
     (Exact("OR_APP_NAME", "Aider"), AgentId::Aider),
     (Nonblank("CODEWHALE_AGENT_PROJECT"), AgentId::CodeWhale),
     (Nonblank("CODEWHALE_AGENT_POSTURE"), AgentId::CodeWhale),
@@ -1038,11 +1079,18 @@ pub(crate) const DETECTION_ENV_VARS: &[&str] = &[
     "ZCODE_RUNTIME_ENV",
     "ZCODE_APP_VERSION",
     "DROID_CLI",
+    "FACTORY_SESSION_ID",
+    "DROID_PROTECTED_PID",
     "FACTORY_PROJECT_DIR",
     "DROID_PROJECT_DIR",
     "DROID_PLUGIN_ROOT",
     "DROID_PLUGIN_DATA",
     "MUSE_RELEASE_INFO",
+    "GROK_AGENT",
+    "GROK_SESSION_ID",
+    "OMPCODE",
+    "OMP_BASH_SESSION",
+    "PI_TOOL_CALL_ID",
     "CLAUDE_CODE_CHILD_SESSION",
     "CLAUDECODE",
     "CLAUDE_CODE_ENTRYPOINT",
@@ -1070,14 +1118,13 @@ pub(crate) const DETECTION_ENV_VARS: &[&str] = &[
     "ROO_CLI_RUNTIME",
     "CRUSH",
     "IFLOW_CLI",
-    "GROK_SESSION_ID",
     "OZ_RUN_ID",
     "MAVIS_SESSION_TRANSFER_CLIENT",
-    "OMP_BASH_SESSION",
-    "PI_TOOL_CALL_ID",
+    "__MAVIS_MCODE_TOOLS_BROKER_ENDPOINT",
     "PI_CODING_AGENT",
     "PI_SESSION_ID",
     "KIRO_AGENT_PATH",
+    "KIRO_SESSION_ID",
     "AGENT_CONTEXT_OUT",
     "AGENT_DISPLAY_OUT",
     "FIREBENDER_TERMINAL",
@@ -1116,6 +1163,8 @@ pub(crate) const DETECTION_ENV_VARS: &[&str] = &[
     "FX_AGENT",
     "FX_PARENT_SESSION_ID",
     "FX_BIN",
+    "DEEPAGENTS_CODE",
+    "FREEHAND_SESSION",
     "OR_APP_NAME",
     "CODEWHALE_AGENT_PROJECT",
     "CODEWHALE_AGENT_POSTURE",
@@ -1155,7 +1204,6 @@ pub(crate) const DETECTION_ENV_VARS: &[&str] = &[
     "QWEN_CODE_SESSION_ID",
     "CLAUDE_SESSION_ID",
     "DSH_SESSION_ID",
-    "KIRO_SESSION_ID",
     "QODER_SESSION_ID",
     "QODERCN_SESSION_ID",
     "JARVIS_SESSION_ID",

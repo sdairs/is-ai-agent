@@ -15,7 +15,7 @@ public enum AgentId {
     CLAUDE_CODE(
             "claude-code",
             "Claude Code",
-            List.of("claude-code", "claude", "claudecode"),
+            List.of("claude-code", "claude", "claudecode", "claude_code"),
             List.of(new EnvPredicate.Nonempty("CLAUDE_CODE_SESSION_ID"))),
     /** Cursor IDE or CLI agent surface. */
     CURSOR(
@@ -33,19 +33,19 @@ public enum AgentId {
     GEMINI_CLI(
             "gemini-cli",
             "Gemini CLI",
-            List.of("gemini-cli", "gemini"),
+            List.of("gemini-cli", "gemini", "gemini_cli"),
             List.of()),
     /** OpenAI Codex CLI. */
     CODEX(
             "codex",
             "OpenAI Codex",
-            List.of("codex"),
+            List.of("codex", "codex-cli", "codex_cli"),
             List.of(new EnvPredicate.Nonempty("CODEX_THREAD_ID"))),
     /** Augment Code agent. */
     AUGMENT(
             "augment",
             "Augment",
-            List.of("augment", "augment-cli"),
+            List.of("augment", "augment-cli", "auggie"),
             List.of()),
     /** Cline coding agent. */
     CLINE(
@@ -57,7 +57,7 @@ public enum AgentId {
     OPENCODE(
             "opencode",
             "OpenCode",
-            List.of("opencode"),
+            List.of("opencode", "open_code"),
             List.of(new EnvPredicate.Nonblank("OPENCODE_SESSION_ID"))),
     /** ByteDance TRAE AI. */
     TRAE(
@@ -99,7 +99,7 @@ public enum AgentId {
     GITHUB_COPILOT(
             "github-copilot",
             "GitHub Copilot",
-            List.of("github-copilot", "github-copilot-cli", "github_copilot_vscode_agent", "github_copilot_app_agent", "github_copilot_cloud_agent"),
+            List.of("github-copilot", "copilot", "copilot-cli", "github_copilot", "github-copilot-cli", "github_copilot_vscode_agent", "github_copilot_app_agent", "github_copilot_cloud_agent"),
             List.of(new EnvPredicate.Nonempty("COPILOT_AGENT_SESSION_ID"), new EnvPredicate.Nonempty("COPILOT_AGENT_JOB_ID"))),
     /** Charm Crush CLI. */
     CRUSH(
@@ -135,7 +135,7 @@ public enum AgentId {
     COWORK(
             "cowork",
             "Claude Cowork",
-            List.of("cowork"),
+            List.of("cowork", "claude-cowork"),
             List.of(new EnvPredicate.Nonempty("CLAUDE_CODE_SESSION_ID"))),
     /** Tencent CodeBuddy, a Claude Code derivative. */
     CODEBUDDY(
@@ -298,7 +298,7 @@ public enum AgentId {
             "droid",
             "Factory Droid",
             List.of("droid", "factory-droid", "factory"),
-            List.of()),
+            List.of(new EnvPredicate.Nonblank("FACTORY_SESSION_ID"))),
     /** Oh My Pi ({@code omp}, Pi fork). */
     OH_MY_PI(
             "oh-my-pi",
@@ -341,11 +341,11 @@ public enum AgentId {
             "Reasonix",
             List.of("reasonix", "deepseek-reasonix"),
             List.of()),
-    /** LangChain Deep Agents Code (declaration-only via {@code AI_AGENT} / {@code AGENT}). */
+    /** LangChain Deep Agents Code ({@code dcode}). */
     DEEPAGENTS(
             "deepagents",
             "Deep Agents",
-            List.of("deepagents", "deep-agents", "deep-agents-code"),
+            List.of("deepagents", "deep-agents", "deep-agents-code", "deepagents-code", "dcode"),
             List.of()),
     /** Prime Intellect Prime Agent (declaration-only via {@code AI_AGENT} / {@code AGENT}). */
     PRIME_AGENT(
@@ -485,6 +485,18 @@ public enum AgentId {
             "AstrBot",
             List.of("astrbot"),
             List.of()),
+    /** Microsoft Freehand coding agent harness. */
+    FREEHAND(
+            "freehand",
+            "Freehand",
+            List.of("freehand", "freehand-ai"),
+            List.of()),
+    /** Pydantic AI Pax coding agent (declaration-only via {@code AI_AGENT} / {@code AGENT}). */
+    PAX(
+            "pax",
+            "Pax",
+            List.of("pax", "pydantic-ai-pax"),
+            List.of()),
     /** An agent signal was detected, but its specific identity is not known. */
     UNKNOWN(
             "unknown",
@@ -571,7 +583,9 @@ public enum AgentId {
             GEMINI_TASKS,
             JULES,
             WINDSURF,
-            ASTRBOT);
+            ASTRBOT,
+            FREEHAND,
+            PAX);
 
     private final String slug;
     private final String displayName;

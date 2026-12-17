@@ -1,6 +1,7 @@
 # Harness environment inventory
 
-This lab runs sixteen unmodified agent CLIs inside Docker and records the exact
+This lab runs every technically viable unmodified agent CLI (currently **36**
+CLIs defined in `harnesses.json`) inside Docker and records the exact
 environment visible to their real shell tools. A scripted local provider requests
 the probe command: no model, vendor account or real inference credential is needed.
 Use the resulting inventory to research identification signals; detector changes
@@ -90,13 +91,42 @@ A verified candidate updates the inventory even if the older pin cannot run.
 A failed candidate retains the previous inventory entry and is reported as
 unavailable, never as evidence that its variables disappeared.
 
-Scheduled and manual `all` / `latest` runs on the default branch propose an
-inventory-only PR on `codex/harness-inventory`. The publisher may update only
-`inventory/observed.json`; it cannot update the library, manifest or default
-branch, force-push, or merge. It rejects stale results and unrelated branch
-changes. PR runs and single-harness trials produce artifact previews only.
-There are no automatic investigation issues: the inventory PR is the review queue.
-GitHub Actions must be allowed to create PRs in the repository settings.
+Scheduled and manual `all` / `latest` runs on the default branch propose a
+single reviewable PR on `codex/harness-inventory`. The publisher may update only
+`inventory/observed.json` and verified release pins in `harnesses.json` (version,
+checksums, source commit, and `reported_version` — never contract fields, rules,
+or default branch, and never bumping a failed or detection-regressing candidate).
+It rejects stale results and unrelated branch changes. PR runs and single-harness
+trials produce artifact previews only. There are no automatic investigation
+issues: the inventory/pin PR is the review queue. GitHub Actions must be allowed
+to create PRs in the repository settings.
+
+You can also check or refresh pins locally at any time:
+
+```sh
+python3 tests/harnesses/bump_pins.py --check
+python3 tests/harnesses/bump_pins.py --harness pi --harness codex
+```
+
+### Harnesses intentionally excluded from the Docker lab
+
+Every CLI with detection rules in `spec/rules.json` is included in `harnesses.json`
+when it can run headlessly on Linux against our offline plain-HTTP 4-protocol mock
+gateway without a vendor login. Remaining CLI entries are excluded only when
+technically unfeasible in that setup:
+
+- **Proprietary auth / no BYOK custom base URL**: `kiro` (`kiro-cli`), `amazon-q-cli`,
+  `cursor-cli`, `devin`, `amp`, `warp` (Oz), `qoder-cli` (enforces account login
+  before custom providers).
+- **Proprietary non-OpenAI/Anthropic/Gemini wire protocol**: `augment` (`auggie`
+  1.3.0 ignores `models.json` and speaks Augment's `/get-models` + `/chat-stream`
+  NDJSON protocol).
+- **No model-callable headless shell tool**: `aider` (shell commands require
+  interactive confirmation even under `--yes-always`), `astrbot` (IM chatbot server
+  daemon rather than a one-shot coding CLI), `firebender` (JetBrains IDE plugin).
+- **No prebuilt Linux CLI package (heavy desktop/monorepo build)**: `zcode`
+  (desktop installers only; CLI requires a full pnpm monorepo build) and `muse-code`
+  (~500 MB proprietary binary).
 
 Pinned-run evidence is retained for 14 days; weekly evidence for 90 days. Reports
 record versions, platform, image/source fingerprints, controls, detection and

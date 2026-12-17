@@ -1,98 +1,101 @@
 {
   "pi": {
     "package": "@earendil-works/pi-coding-agent",
-    "version": "0.87.1",
+    "version": "1.10.0",
     "executable": "pi",
     "tool": "bash"
   },
   "qwen-code": {
     "package": "@qwen-code/qwen-code",
-    "version": "0.24.4",
+    "version": "0.30.5",
     "executable": "qwen",
     "tool": "run_shell_command"
   },
   "opencode": {
     "package": "@opencode/cli",
-    "version": "2.4.6",
+    "version": "2.6.0",
     "executable": "opencode",
     "tool": "shell"
   },
   "github-copilot": {
     "package": "@github/copilot",
-    "version": "1.0.88",
+    "version": "1.0.128",
     "executable": "copilot",
     "tool": "bash",
     "evidence": "provider"
   },
   "crush": {
     "package": "@charmland/crush",
-    "version": "0.96.1",
+    "version": "1.0.0",
     "executable": "crush",
     "tool": "bash",
     "evidence": "provider"
   },
   "goose": {
     "package": "goose",
-    "version": "1.62.0",
+    "version": "1.63.0",
     "executable": "goose",
     "tool": "shell",
     "evidence": "provider",
     "assets": {
       "arm64": {
-        "arch": "aarch64",
-        "sha256": "b82209c4400afb6b0ae325e224224e83317e54e8981891dccc877f05152a3582"
+        "url": "https://github.com/aaif-goose/goose/releases/download/v1.63.0/goose-aarch64-unknown-linux-musl.tar.gz",
+        "sha256": "57a07d3ab07b18437fa2f85ad3a92157976564b6492f1e22bafcd494fa33bd77",
+        "arch": "aarch64"
       },
       "x64": {
-        "arch": "x86_64",
-        "sha256": "5ecc265257a7e8d032d6b46ddca654e42b57051bb9da7ea0e821bfae89c2108c"
+        "url": "https://github.com/aaif-goose/goose/releases/download/v1.63.0/goose-x86_64-unknown-linux-musl.tar.gz",
+        "sha256": "802eb4904901987f5e1729dcc71af9c40be4f4adc42c26d17b8f2551cb7d80f6",
+        "arch": "x86_64"
       }
     }
   },
   "cline": {
     "package": "cline",
-    "version": "3.0.76",
+    "version": "3.0.77",
     "executable": "cline",
     "tool": "run_commands",
     "evidence": "provider"
   },
   "codex": {
     "package": "@openai/codex",
-    "version": "0.156.1",
+    "version": "0.178.0",
     "executable": "codex",
     "tool": "exec_command",
     "evidence": "provider"
   },
   "claude-code": {
     "package": "@anthropic-ai/claude-code",
-    "version": "2.1.280",
+    "version": "2.1.351",
     "executable": "claude",
     "tool": "Bash",
     "evidence": "provider"
   },
   "gemini-cli": {
     "package": "@google/gemini-cli",
-    "version": "0.60.0",
+    "version": "0.74.0",
     "executable": "gemini",
     "tool": "run_shell_command",
-    "evidence": "provider"
+    "evidence": "provider",
+    "loopback_gateway": true
   },
   "deepseek-harness": {
     "package": "@deepseek-ai/dsh",
-    "version": "0.1.5-rc.3",
+    "version": "0.3.0-rc.3",
     "executable": "dsh",
     "tool": "bash",
     "evidence": "provider"
   },
   "kilo-code": {
     "package": "@kilocode/cli",
-    "version": "7.7.9",
+    "version": "7.9.0",
     "executable": "kilo",
     "tool": "bash",
     "evidence": "provider"
   },
   "openclaw": {
     "package": "openclaw",
-    "version": "2026.9.5",
+    "version": "2026.12.14",
     "executable": "openclaw",
     "tool": "exec",
     "evidence": "provider"
@@ -107,37 +110,277 @@
   },
   "hermes-agent": {
     "package": "hermes-agent",
-    "version": "0.21.4",
+    "version": "1.0.6",
     "executable": "hermes",
     "tool": "terminal",
     "evidence": "provider",
+    "python": "3.14",
     "source": {
-      "url": "https://codeload.github.com/NousResearch/hermes-agent/tar.gz/d337b736aa1e8ebecfab043842d13e4a2d2f48a3",
-      "sha256": "ba21ce727bcd05bfc60eedfbfcb63b260af99cb5c902d37efa31daa97227da4e"
+      "url": "https://codeload.github.com/NousResearch/hermes-agent/tar.gz/bfc3c81caa2837c53baa6930c3c9a458b1c0acc0",
+      "sha256": "41e366fd7c6e271b73d0192f5bd4a54dadf8c37b25f5b671499c4fbefba2f413"
     }
   },
   "vtcode": {
     "package": "vtcode",
-    "version": "0.169.1",
+    "version": "0.192.0",
     "executable": "vtcode",
     "tool": "exec_command",
     "evidence": "provider",
+    "loopback_gateway": true,
     "assets": {
       "arm64": {
-        "url": "https://github.com/vinhnx/VTCode/releases/download/0.169.1/vtcode-0.169.1-aarch64-unknown-linux-gnu.tar.gz",
-        "sha256": "6341f9651b07df620fa161862dfaa3ae21a555d9279a2c01fa3f55a3819bf56b"
+        "url": "https://github.com/vinhnx/VTCode/releases/download/0.192.0/vtcode-0.192.0-aarch64-unknown-linux-gnu.tar.gz",
+        "sha256": "9a75c96c206da141a8a5c35f306b72b74acad2ea470c10cc53d577f18f9d3e3a",
+        "arch": "aarch64"
       },
       "x64": {
-        "url": "https://github.com/vinhnx/VTCode/releases/download/0.169.1/vtcode-0.169.1-x86_64-unknown-linux-musl.tar.gz",
-        "sha256": "a2a3d2dbf20e1d925decd36cd6aad56c7341f8fc4fbff2d1eed9bf4db740b6d8"
+        "url": "https://github.com/vinhnx/VTCode/releases/download/0.192.0/vtcode-0.192.0-x86_64-unknown-linux-musl.tar.gz",
+        "sha256": "7c9f5a59697e3cd93dcffb4c41a2d3639aadfa44e833244d67ab64c987db7c18",
+        "arch": "x86_64"
       }
     }
   },
   "kimi-code": {
     "package": "@moonshot-ai/kimi-code",
-    "version": "2.9.1",
+    "version": "2.10.1",
     "executable": "kimi",
     "tool": "Bash",
     "evidence": "provider"
+  },
+  "freehand": {
+    "package": "freehand-ai",
+    "registry": "pypi",
+    "python": "3.12",
+    "version": "0.1.5",
+    "executable": "freehand",
+    "tool": "bash",
+    "evidence": "provider"
+  },
+  "pax": {
+    "package": "pydantic-ai-pax",
+    "registry": "pypi",
+    "python": "3.12",
+    "version": "0.82.0",
+    "executable": "pax",
+    "tool": "shell",
+    "evidence": "provider"
+  },
+  "deepagents": {
+    "package": "deepagents-code",
+    "registry": "pypi",
+    "python": "3.14",
+    "version": "0.2.27",
+    "executable": "deepagents-code",
+    "tool": "execute",
+    "evidence": "provider"
+  },
+  "fx": {
+    "package": "fx",
+    "version": "0.0.20",
+    "executable": "fx",
+    "tool": "shell",
+    "evidence": "provider",
+    "loopback_gateway": true,
+    "assets": {
+      "arm64": {
+        "url": "https://github.com/vercel-labs/fx/releases/download/v0.0.20/fx-linux-aarch64.tar.gz",
+        "sha256": "cbe0e41a57e031d841f333a83ca18acc3dd0a33943ecbe91a428420a6adb72c8",
+        "arch": "aarch64"
+      },
+      "x64": {
+        "url": "https://github.com/vercel-labs/fx/releases/download/v0.0.20/fx-linux-x86_64.tar.gz",
+        "sha256": "20bd61ac3d0558344d540f114d05088fc9f9f4cfeacfed394e785c9ac5af684a",
+        "arch": "x86_64"
+      }
+    }
+  },
+  "mistral-vibe": {
+    "package": "mistral-vibe",
+    "registry": "pypi",
+    "python": "3.12",
+    "version": "3.2.4",
+    "executable": "vibe",
+    "tool": "bash",
+    "evidence": "provider"
+  },
+  "oh-my-pi": {
+    "package": "oh-my-pi",
+    "version": "19.7.1",
+    "executable": "omp",
+    "tool": "bash",
+    "evidence": "provider",
+    "assets": {
+      "arm64": {
+        "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.7.1/omp-linux-arm64",
+        "sha256": "b0a48fe3b18b61249f063d5a53c2fd82c148028a2fd681250c9cef7efaacb942",
+        "arch": "aarch64"
+      },
+      "x64": {
+        "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.7.1/omp-linux-x64",
+        "sha256": "1089af270361ddbd299e1a0720dc5c428cf237529cc991af968eb3c83f930f1d",
+        "arch": "x86_64"
+      }
+    }
+  },
+  "letta-code": {
+    "package": "@letta-ai/letta-code",
+    "version": "0.34.103",
+    "executable": "letta",
+    "tool": "Bash",
+    "evidence": "provider",
+    "npm_ignore_scripts": true
+  },
+  "autohand": {
+    "package": "autohand-cli",
+    "version": "0.9.15",
+    "executable": "autohand",
+    "tool": "run_command",
+    "evidence": "provider",
+    "npm_ignore_scripts": true
+  },
+  "mimo-code": {
+    "package": "mimo-code",
+    "version": "0.1.18",
+    "executable": "mimo",
+    "tool": "bash",
+    "evidence": "provider",
+    "assets": {
+      "arm64": {
+        "url": "https://github.com/XiaomiMiMo/MiMo-Code/releases/download/v0.1.18/mimocode-linux-arm64.tar.gz",
+        "sha256": "ff608a85492584889a00e036c883fae6b9fab5a86582ef108b38a136de7c4bf7",
+        "arch": "aarch64"
+      },
+      "x64": {
+        "url": "https://github.com/XiaomiMiMo/MiMo-Code/releases/download/v0.1.18/mimocode-linux-x64.tar.gz",
+        "sha256": "89774d40aa5b9c298b2532781a9f682b895663534ef8943f93471e436a3ad854",
+        "arch": "x86_64"
+      }
+    }
+  },
+  "codewhale": {
+    "package": "codewhale",
+    "version": "0.10.5",
+    "executable": "codewhale",
+    "tool": "bash",
+    "evidence": "provider",
+    "loopback_gateway": true,
+    "assets": {
+      "arm64": {
+        "url": "https://github.com/codewhale-hq/Codewhale/releases/download/v0.10.5/codew-linux-arm64",
+        "sha256": "3b65f6dd57e415ce2b5afffde5e9deecbe5954f81fc99465d4b4992241717844",
+        "arch": "aarch64"
+      },
+      "x64": {
+        "url": "https://github.com/codewhale-hq/Codewhale/releases/download/v0.10.5/codew-linux-x64",
+        "sha256": "a9ae6909ae9535b9b90352375f63967db8e82d135fc1f45b94d8d93d7425af5d",
+        "arch": "x86_64"
+      }
+    }
+  },
+  "openhands": {
+    "package": "openhands",
+    "version": "1.16.0",
+    "executable": "openhands",
+    "tool": "terminal",
+    "evidence": "provider",
+    "assets": {
+      "arm64": {
+        "url": "https://github.com/OpenHands/OpenHands-CLI/releases/download/1.16.0/openhands-linux-arm64",
+        "sha256": "67c5cfb94e5fd4c4120eb0360b0f23337da31f64a70e8496bcf008e4caeea6af",
+        "arch": "aarch64"
+      },
+      "x64": {
+        "url": "https://github.com/OpenHands/OpenHands-CLI/releases/download/1.16.0/openhands-linux-x86_64",
+        "sha256": "cb04ee2da91c698733d5201c55cbc08d81dccc9d64b666275abf68a4e0c590e3",
+        "arch": "x86_64"
+      }
+    }
+  },
+  "vecli": {
+    "package": "@volcengine/vecli",
+    "version": "0.1.31",
+    "executable": "vecli",
+    "tool": "run_shell_command",
+    "evidence": "provider"
+  },
+  "iflow-cli": {
+    "package": "@iflow-ai/iflow-cli",
+    "version": "0.5.19",
+    "executable": "iflow",
+    "tool": "run_shell_command",
+    "evidence": "provider"
+  },
+  "codebuddy": {
+    "package": "@tencent-ai/codebuddy-code",
+    "version": "2.191.3",
+    "executable": "codebuddy",
+    "tool": "Bash",
+    "evidence": "provider"
+  },
+  "minimax-code": {
+    "package": "@minimax-ai/code",
+    "version": "0.8.8",
+    "executable": "mcode",
+    "tool": "bash",
+    "evidence": "provider"
+  },
+  "grok-build": {
+    "package": "grok-build",
+    "version": "1.0.112",
+    "executable": "grok",
+    "tool": "run_terminal_command",
+    "evidence": "provider",
+    "loopback_gateway": true,
+    "assets": {
+      "arm64": {
+        "url": "https://x.ai/cli/grok-1.0.112-linux-aarch64",
+        "sha256": "9c6df4f65f27989298260b52bc206404472b2b878b803cf094115fbac07b9d27",
+        "arch": "aarch64"
+      },
+      "x64": {
+        "url": "https://x.ai/cli/grok-1.0.112-linux-x86_64",
+        "sha256": "ceafd11e39f97a608b7ff467bc7830a4f2102ae5ca2465445f032c12e2233145",
+        "arch": "x86_64"
+      }
+    }
+  },
+  "droid": {
+    "package": "@factory/cli",
+    "version": "1.36.0",
+    "executable": "droid",
+    "tool": "Execute",
+    "evidence": "provider",
+    "loopback_gateway": true
+  },
+  "roo-code": {
+    "package": "roo-code",
+    "version": "0.1.17",
+    "executable": "roo",
+    "tool": "execute_command",
+    "evidence": "provider",
+    "assets": {
+      "arm64": {
+        "url": "https://github.com/RooCodeInc/Roo-Code/releases/download/cli-v0.1.17/roo-cli-linux-arm64.tar.gz",
+        "sha256": "d22cf06ccbaf3e9eaed8a9ccebbc4df700e00469390381dfcb33e6af5c672d53",
+        "arch": "aarch64"
+      },
+      "x64": {
+        "url": "https://github.com/RooCodeInc/Roo-Code/releases/download/cli-v0.1.17/roo-cli-linux-x64.tar.gz",
+        "sha256": "4f007b9016bb0792943680890f5aa0b52279ee168437100b9f4d32240be5b538",
+        "arch": "x86_64"
+      }
+    }
+  },
+  "frontier-agent": {
+    "package": "frontier-agent",
+    "version": "0.1.0",
+    "executable": "frontier-agent",
+    "tool": "bash",
+    "evidence": "provider",
+    "python": "3.12",
+    "source": {
+      "url": "https://codeload.github.com/ApodexAI/FrontierAgent/tar.gz/0991a7a9f8cb39ad43939aa6fa8a039226a04ef1",
+      "sha256": "236f0cdc85c5071551a7ff1779e757ab60be47a7f7650034b855981f43fc69d1"
+    }
   }
 }

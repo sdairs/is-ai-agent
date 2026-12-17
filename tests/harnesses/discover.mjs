@@ -4,8 +4,11 @@ import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const validName = /^[A-Za-z_][A-Za-z0-9_]{0,95}$/;
-const executables = new Set(["agent-probe", "node", "bash", "sh", "dash", "zsh",
-  "goose", "cline", "pi", "qwen", "opencode", "copilot", "crush", "codex", "claude", "gemini", "kimi"]);
+const executables = new Set(["agent-probe", "node", "bash", "sh", "dash", "zsh", "python", "python3",
+  "goose", "cline", "pi", "qwen", "opencode", "copilot", "crush", "codex", "claude", "gemini", "kimi",
+  "freehand", "pax", "deepagents-code", "dcode", "fx", "vibe", "omp", "letta", "autohand",
+  "mimo", "codewhale", "codew", "openhands", "vecli", "iflow", "codebuddy", "mcode", "grok",
+  "droid", "roo", "frontier-agent"]);
 
 export function compareEnvironment(before, after) {
   return Object.fromEntries([...new Set([...Object.keys(before), ...Object.keys(after)])]

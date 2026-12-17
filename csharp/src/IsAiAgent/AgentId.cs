@@ -124,7 +124,7 @@ namespace IsAiAgent
         ClawCode,
         /// <summary>Reasonix CLI (declaration-only via `AI_AGENT` / `AGENT`).</summary>
         Reasonix,
-        /// <summary>LangChain Deep Agents Code (declaration-only via `AI_AGENT` / `AGENT`).</summary>
+        /// <summary>LangChain Deep Agents Code (`dcode`).</summary>
         DeepAgents,
         /// <summary>Prime Intellect Prime Agent (declaration-only via `AI_AGENT` / `AGENT`).</summary>
         PrimeAgent,
@@ -172,6 +172,10 @@ namespace IsAiAgent
         Windsurf,
         /// <summary>AstrBot CLI.</summary>
         AstrBot,
+        /// <summary>Microsoft Freehand coding agent harness.</summary>
+        Freehand,
+        /// <summary>Pydantic AI Pax coding agent (declaration-only via `AI_AGENT` / `AGENT`).</summary>
+        Pax,
         /// <summary>An agent signal was detected, but its specific identity is not known.</summary>
         Unknown,
     }
@@ -183,27 +187,27 @@ namespace IsAiAgent
     {
         private static readonly IReadOnlyList<string> EmptyAliases = Array.AsReadOnly(Array.Empty<string>());
 
-        private static readonly IReadOnlyList<string> AliasesClaudeCode = Array.AsReadOnly(new string[] { "claude-code", "claude", "claudecode" });
+        private static readonly IReadOnlyList<string> AliasesClaudeCode = Array.AsReadOnly(new string[] { "claude-code", "claude", "claudecode", "claude_code" });
         private static readonly IReadOnlyList<string> AliasesCursor = Array.AsReadOnly(new string[] { "cursor" });
         private static readonly IReadOnlyList<string> AliasesCursorCli = Array.AsReadOnly(new string[] { "cursor-cli" });
-        private static readonly IReadOnlyList<string> AliasesGeminiCli = Array.AsReadOnly(new string[] { "gemini-cli", "gemini" });
-        private static readonly IReadOnlyList<string> AliasesCodex = Array.AsReadOnly(new string[] { "codex" });
-        private static readonly IReadOnlyList<string> AliasesAugment = Array.AsReadOnly(new string[] { "augment", "augment-cli" });
+        private static readonly IReadOnlyList<string> AliasesGeminiCli = Array.AsReadOnly(new string[] { "gemini-cli", "gemini", "gemini_cli" });
+        private static readonly IReadOnlyList<string> AliasesCodex = Array.AsReadOnly(new string[] { "codex", "codex-cli", "codex_cli" });
+        private static readonly IReadOnlyList<string> AliasesAugment = Array.AsReadOnly(new string[] { "augment", "augment-cli", "auggie" });
         private static readonly IReadOnlyList<string> AliasesCline = Array.AsReadOnly(new string[] { "cline" });
-        private static readonly IReadOnlyList<string> AliasesOpenCode = Array.AsReadOnly(new string[] { "opencode" });
+        private static readonly IReadOnlyList<string> AliasesOpenCode = Array.AsReadOnly(new string[] { "opencode", "open_code" });
         private static readonly IReadOnlyList<string> AliasesTrae = Array.AsReadOnly(new string[] { "trae" });
         private static readonly IReadOnlyList<string> AliasesGoose = Array.AsReadOnly(new string[] { "goose" });
         private static readonly IReadOnlyList<string> AliasesAmp = Array.AsReadOnly(new string[] { "amp" });
         private static readonly IReadOnlyList<string> AliasesDevin = Array.AsReadOnly(new string[] { "devin" });
         private static readonly IReadOnlyList<string> AliasesReplit = Array.AsReadOnly(new string[] { "replit" });
         private static readonly IReadOnlyList<string> AliasesAntigravity = Array.AsReadOnly(new string[] { "antigravity" });
-        private static readonly IReadOnlyList<string> AliasesGitHubCopilot = Array.AsReadOnly(new string[] { "github-copilot", "github-copilot-cli", "github_copilot_vscode_agent", "github_copilot_app_agent", "github_copilot_cloud_agent" });
+        private static readonly IReadOnlyList<string> AliasesGitHubCopilot = Array.AsReadOnly(new string[] { "github-copilot", "copilot", "copilot-cli", "github_copilot", "github-copilot-cli", "github_copilot_vscode_agent", "github_copilot_app_agent", "github_copilot_cloud_agent" });
         private static readonly IReadOnlyList<string> AliasesCrush = Array.AsReadOnly(new string[] { "crush" });
         private static readonly IReadOnlyList<string> AliasesQwenCode = Array.AsReadOnly(new string[] { "qwen-code", "qwen", "qwencode" });
         private static readonly IReadOnlyList<string> AliasesIflowCli = Array.AsReadOnly(new string[] { "iflow-cli", "iflow" });
         private static readonly IReadOnlyList<string> AliasesAmazonQCli = Array.AsReadOnly(new string[] { "amazon-q-cli", "amazonq", "amazon-q" });
         private static readonly IReadOnlyList<string> AliasesRooCode = Array.AsReadOnly(new string[] { "roo-code", "roo", "roocode" });
-        private static readonly IReadOnlyList<string> AliasesCowork = Array.AsReadOnly(new string[] { "cowork" });
+        private static readonly IReadOnlyList<string> AliasesCowork = Array.AsReadOnly(new string[] { "cowork", "claude-cowork" });
         private static readonly IReadOnlyList<string> AliasesCodeBuddy = Array.AsReadOnly(new string[] { "codebuddy" });
         private static readonly IReadOnlyList<string> AliasesGrokCli = Array.AsReadOnly(new string[] { "grok-cli", "grok" });
         private static readonly IReadOnlyList<string> AliasesGrokBuild = Array.AsReadOnly(new string[] { "grok-build" });
@@ -238,7 +242,7 @@ namespace IsAiAgent
         private static readonly IReadOnlyList<string> AliasesSandBaseHarness = Array.AsReadOnly(new string[] { "sandbase-harness", "sandbase" });
         private static readonly IReadOnlyList<string> AliasesClawCode = Array.AsReadOnly(new string[] { "claw-code", "claw" });
         private static readonly IReadOnlyList<string> AliasesReasonix = Array.AsReadOnly(new string[] { "reasonix", "deepseek-reasonix" });
-        private static readonly IReadOnlyList<string> AliasesDeepAgents = Array.AsReadOnly(new string[] { "deepagents", "deep-agents", "deep-agents-code" });
+        private static readonly IReadOnlyList<string> AliasesDeepAgents = Array.AsReadOnly(new string[] { "deepagents", "deep-agents", "deep-agents-code", "deepagents-code", "dcode" });
         private static readonly IReadOnlyList<string> AliasesPrimeAgent = Array.AsReadOnly(new string[] { "prime-agent" });
         private static readonly IReadOnlyList<string> AliasesJcode = Array.AsReadOnly(new string[] { "jcode" });
         private static readonly IReadOnlyList<string> AliasesCodebuff = Array.AsReadOnly(new string[] { "codebuff", "freebuff" });
@@ -262,6 +266,8 @@ namespace IsAiAgent
         private static readonly IReadOnlyList<string> AliasesJules = Array.AsReadOnly(new string[] { "jules", "google-jules" });
         private static readonly IReadOnlyList<string> AliasesWindsurf = Array.AsReadOnly(new string[] { "windsurf", "cascade" });
         private static readonly IReadOnlyList<string> AliasesAstrBot = Array.AsReadOnly(new string[] { "astrbot" });
+        private static readonly IReadOnlyList<string> AliasesFreehand = Array.AsReadOnly(new string[] { "freehand", "freehand-ai" });
+        private static readonly IReadOnlyList<string> AliasesPax = Array.AsReadOnly(new string[] { "pax", "pydantic-ai-pax" });
 
         /// <summary>
         /// Returns the stable, URL-safe lowercase slug for this agent.
@@ -349,6 +355,8 @@ namespace IsAiAgent
             AgentId.Jules => "jules",
             AgentId.Windsurf => "windsurf",
             AgentId.AstrBot => "astrbot",
+            AgentId.Freehand => "freehand",
+            AgentId.Pax => "pax",
             AgentId.Unknown => "unknown",
             _ => throw new ArgumentOutOfRangeException(nameof(id), id, "Unknown AgentId value."),
         };
@@ -439,6 +447,8 @@ namespace IsAiAgent
             AgentId.Jules => "Jules",
             AgentId.Windsurf => "Windsurf",
             AgentId.AstrBot => "AstrBot",
+            AgentId.Freehand => "Freehand",
+            AgentId.Pax => "Pax",
             AgentId.Unknown => "AI agent",
             _ => throw new ArgumentOutOfRangeException(nameof(id), id, "Unknown AgentId value."),
         };
@@ -530,6 +540,8 @@ namespace IsAiAgent
             AgentId.Jules => AliasesJules,
             AgentId.Windsurf => AliasesWindsurf,
             AgentId.AstrBot => AliasesAstrBot,
+            AgentId.Freehand => AliasesFreehand,
+            AgentId.Pax => AliasesPax,
             AgentId.Unknown => EmptyAliases,
             _ => throw new ArgumentOutOfRangeException(nameof(id), id, "Unknown AgentId value."),
         };
@@ -641,6 +653,8 @@ namespace IsAiAgent
             AgentId.Jules,
             AgentId.Windsurf,
             AgentId.AstrBot,
+            AgentId.Freehand,
+            AgentId.Pax,
         });
 
         /// <summary>

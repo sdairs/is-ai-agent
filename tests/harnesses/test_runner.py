@@ -223,6 +223,41 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(gateway.Handler.evidence["calls"], [])
         self.assertEqual(gateway.Handler.evidence["final_responses"], 1)
 
+    def test_new_shell_names_args_usage_chunk_and_roo_completion(self):
+        command = "/usr/local/bin/agent-probe /artifacts/agent.json " + "d" * 32
+        for tool in ["execute", "Execute", "run_terminal_command"]:
+            self.assertTrue(gateway.Handler.is_shell(tool))
+        fx_args = gateway.Handler.arguments(
+            {"parameters": {"properties": {"action": {"enum": ["run", "stop"]}, "command": {"type": "string"}}}},
+            command,
+        )
+        self.assertEqual(fx_args, {"command": command, "action": "run"})
+        oh_args = gateway.Handler.arguments(
+            {"parameters": {"properties": {"command": {"type": "string"}, "security_risk": {"type": "string"}}}},
+            command,
+        )
+        self.assertEqual(oh_args, {"command": command, "security_risk": "LOW"})
+        handler = self.handler({
+            "stream": True,
+            "stream_options": {"include_usage": True},
+            "messages": [{"role": "tool", "tool_call_id": "callprobe", "content": "ok"}],
+        })
+        handler.do_POST()
+        chunks = [json.loads(line[6:]) for line in handler.wfile.getvalue().decode().split("\n") if line.startswith("data: {")]
+        self.assertTrue(any(c.get("choices") == [] and "usage" in c for c in chunks))
+        # Roo Code attempt_completion in Anthropic Messages protocol
+        anth = self.handler({
+            "stream": False,
+            "messages": [{"role": "user", "content": [{"type": "tool_result", "tool_use_id": "callprobe", "content": "ok"}]}],
+            "tools": [{"name": "attempt_completion", "input_schema": {"properties": {"result": {"type": "string"}}}}],
+        })
+        anth.path = "/v1/messages"
+        anth.do_POST()
+        msg = json.loads(anth.wfile.getvalue())
+        self.assertEqual(msg["stop_reason"], "tool_use")
+        self.assertEqual(msg["content"][0]["name"], "attempt_completion")
+        self.assertEqual(msg["content"][0]["input"], {"result": "Probe command completed."})
+
 
 class ProviderEvidenceTests(unittest.TestCase):
     def test_only_correlated_successful_shell_output_passes(self):
@@ -246,6 +281,31 @@ class ProviderEvidenceTests(unittest.TestCase):
         content = json.dumps({"output": "Output: " + json.dumps(probe) + "\nProcess exited"})
         self.assertTrue(run.output_matches(content, probe))
         self.assertFalse(run.output_matches(content, {**probe, "nonce": "stale"}))
+
+    def test_wrapped_json_and_broker_redacted_discovery_match_strictly(self):
+        probe = {"schema": 4, "agent": "grok-build", "nonce": "a" * 32}
+        raw = json.dumps(probe)
+        wrapped = "exit: 0\n" + raw[:20] + "\n" + raw[20:]
+        self.assertTrue(run.output_matches(wrapped, probe))
+        self.assertFalse(run.output_matches(wrapped, {**probe, "nonce": "b" * 32}))
+
+        discovery = {
+            "schema": 3, "nonce": "a" * 32, "ancestry": ["agent-probe", "node"],
+            "environment": {
+                "LETTA_AGENT_ID": {"change": "added", "nonblank": True, "value": "agent-1"},
+                "LETTA_MCP_SUBPROCESS_BROKER_KEY": {"change": "added", "nonblank": True, "value": "secret-hex"},
+            },
+        }
+        redacted = json.loads(json.dumps(discovery))
+        redacted["environment"]["LETTA_MCP_SUBPROCESS_BROKER_KEY"]["value"] = "LETTA_MCP_SUBPROCESS_BROKER_KEY=<REDACTED>"
+        self.assertTrue(run.output_matches(json.dumps(redacted), discovery))
+        # Wrong var name in redaction or wrong nonce must still fail
+        bad = json.loads(json.dumps(discovery))
+        bad["environment"]["LETTA_MCP_SUBPROCESS_BROKER_KEY"]["value"] = "OTHER=<REDACTED>"
+        self.assertFalse(run.output_matches(json.dumps(bad), discovery))
+        bad_nonce = json.loads(json.dumps(redacted))
+        bad_nonce["nonce"] = "b" * 32
+        self.assertFalse(run.output_matches(json.dumps(bad_nonce), discovery))
 
     def test_collection_does_not_require_a_detector_rule(self):
         # These are legitimate observations from the unchanged library: no

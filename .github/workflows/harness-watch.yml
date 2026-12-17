@@ -25,6 +25,7 @@ on:
       - tests/harnesses/compare.py
       - tests/harnesses/inventory.py
       - tests/harnesses/publish_inventory.py
+      - tests/harnesses/bump_pins.py
       - tests/harnesses/test_inventory.py
       - tests/harnesses/probe.rs
 
@@ -133,7 +134,7 @@ jobs:
         with:
           name: inventory-${{ github.run_id }}-${{ github.run_attempt }}
           path: target/proposed-inventory
-      - name: Update only the inventory proposal
+      - name: Update inventory and verified harness pin proposal
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tests/harnesses/publish_inventory.py --artifacts target/proposed-inventory

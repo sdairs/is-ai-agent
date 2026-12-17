@@ -972,6 +972,125 @@
       "files": []
     },
     {
+      "id": "deepagents-code-exact-marker",
+      "kind": "explain",
+      "env": {
+        "DEEPAGENTS_CODE": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "deepagents-code-non-one-ignored",
+      "kind": "explain",
+      "env": {
+        "DEEPAGENTS_CODE": "true"
+      },
+      "files": []
+    },
+    {
+      "id": "grok-build-exact-marker-precedes-claude-code",
+      "kind": "explain",
+      "env": {
+        "GROK_AGENT": "1",
+        "GROK_SESSION_ID": "01a283c5-f6b7-7263-bb25-18aca556c4b0",
+        "CLAUDECODE": "1"
+      },
+      "files": []
+    },
+    {
+      "id": "oh-my-pi-ompcode-precedes-claude-code-and-pi",
+      "kind": "explain",
+      "env": {
+        "OMPCODE": "1",
+        "OMP_BASH_SESSION": "01a283c5-0ebb-739e-9ae1-15be35a92f1d@1234",
+        "CLAUDECODE": "1",
+        "PI_SESSION_ID": "01a283c5-0ebb-739e-9ae1-15be35a92f1d"
+      },
+      "files": []
+    },
+    {
+      "id": "droid-factory-session-id",
+      "kind": "explain",
+      "env": {
+        "FACTORY_SESSION_ID": "4c6b7287-4863-4fbe-a56c-8b19cb49f2e8",
+        "DROID_PROTECTED_PID": "99"
+      },
+      "files": []
+    },
+    {
+      "id": "kiro-session-id-identity-and-session",
+      "kind": "explain",
+      "env": {
+        "KIRO_SESSION_ID": "kiro-sess-3-11"
+      },
+      "files": []
+    },
+    {
+      "id": "minimax-code-broker-endpoint",
+      "kind": "explain",
+      "env": {
+        "__MAVIS_MCODE_TOOLS_BROKER_ENDPOINT": "/tmp/.minimax/run/mcode.sock",
+        "PI_CODING_AGENT": "true"
+      },
+      "files": []
+    },
+    {
+      "id": "freehand-session-dir-marker",
+      "kind": "explain",
+      "env": {
+        "FREEHAND_SESSION": "/tmp/.freehand/sessions/20261217-112808-c5dfa5"
+      },
+      "files": []
+    },
+    {
+      "id": "pax-declaration-only",
+      "kind": "explain",
+      "env": {
+        "AI_AGENT": "pydantic-ai-pax"
+      },
+      "files": []
+    },
+    {
+      "id": "generic-underscore-aliases-with-version-suffix",
+      "kind": "explain",
+      "env": {
+        "AI_AGENT": "claude_code_2-1-205_agent"
+      },
+      "files": []
+    },
+    {
+      "id": "generic-copilot-vscode-underscore-version-suffix",
+      "kind": "explain",
+      "env": {
+        "AI_AGENT": "github_copilot_vscode_agent_1.2.3"
+      },
+      "files": []
+    },
+    {
+      "id": "generic-new-registry-aliases",
+      "kind": "explain",
+      "env": {
+        "AI_AGENT": "codex_cli@0.178.0"
+      },
+      "files": []
+    },
+    {
+      "id": "generic-auggie-alias",
+      "kind": "explain",
+      "env": {
+        "AI_AGENT": "auggie"
+      },
+      "files": []
+    },
+    {
+      "id": "generic-dcode-alias",
+      "kind": "explain",
+      "env": {
+        "AI_AGENT": "dcode"
+      },
+      "files": []
+    },
+    {
       "id": "parse-canonical-slug",
       "kind": "parse_agent_id",
       "input": "claude-code"

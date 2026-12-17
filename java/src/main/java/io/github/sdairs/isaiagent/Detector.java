@@ -363,11 +363,12 @@ public final class Detector {
             base = trimmed;
         }
 
-        int underscoreIndex = base.indexOf('_');
-        if (underscoreIndex >= 0 && underscoreIndex + 1 < base.length()) {
-            char next = base.charAt(underscoreIndex + 1);
-            if (next >= '0' && next <= '9') {
-                return GeneratedRules.classifyAgentValue(base.substring(0, underscoreIndex));
+        for (int i = 0; i + 1 < base.length(); i++) {
+            if (base.charAt(i) == '_') {
+                char next = base.charAt(i + 1);
+                if (next >= '0' && next <= '9') {
+                    return GeneratedRules.classifyAgentValue(base.substring(0, i));
+                }
             }
         }
 

@@ -279,11 +279,12 @@ function classifyGenericValue(value: string): AgentId {
     base = head;
   }
 
-  const underscoreIndex = base.indexOf("_");
-  if (underscoreIndex !== -1 && underscoreIndex + 1 < base.length) {
-    const nextCode = base.charCodeAt(underscoreIndex + 1);
-    if (nextCode >= 48 && nextCode <= 57) {
-      return classifyAgentValue(base.slice(0, underscoreIndex));
+  for (let i = 0; i + 1 < base.length; i++) {
+    if (base.charCodeAt(i) === 95) {
+      const nextCode = base.charCodeAt(i + 1);
+      if (nextCode >= 48 && nextCode <= 57) {
+        return classifyAgentValue(base.slice(0, i));
+      }
     }
   }
 

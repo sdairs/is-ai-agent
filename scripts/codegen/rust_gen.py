@@ -180,6 +180,10 @@ def generate(spec: dict[str, Any]) -> dict[Path, str]:
         arm = f"        {pattern} => AgentId::{agent['enum_name']},"
         if len(arm) <= 100:
             lines.append(arm)
+        elif len(f"        {pattern} => {{") <= 100:
+            lines.append(f"        {pattern} => {{")
+            lines.append(f"            AgentId::{agent['enum_name']}")
+            lines.append("        }")
         else:
             joined = "\n        | ".join(rust_str(a) for a in all_names)
             lines.append(f"        {joined} => AgentId::{agent['enum_name']},")

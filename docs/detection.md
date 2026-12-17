@@ -45,8 +45,10 @@ Predicate semantics:
 | QwenWork (`qwenwork`) | Nonblank `QODER_WORK_INTEGRATION_PRODUCT`, `QODERWORK_EXECUTION_ENV` | Precedes Qoder CLI and Qwen Code (built on Qoder Agent SDK). HF `/api/agent-harnesses`, `ai-shifu/detect-agent`, `aliyun/aliyun-cli`. |
 | Qoder CLI (`qoder-cli`) | Nonblank `QODER_CLI`, `QODERCN_CLI`, `QODER_AGENT`, `QODER_PROJECT_DIR`, `QODER_PLUGIN_ROOT`, `QODER_PLUGIN_DATA` | Precedes Claude Code (injects `CLAUDECODE=1`). Qoder docs & `aliyun/aliyun-cli` (`util/agent.go`). |
 | ZCode (`zcode`) | Nonblank `ZCODE_SESSION_ID`, `ZCODE_PROJECT_DIR`, `ZCODE_RUNTIME_ENV`, `ZCODE_APP_VERSION` | Precedes Claude Code (bash tool dual-writes `CLAUDE_CODE_SESSION_ID`). `zai-org/ZCode` (`04-bash.md`, `env.ts`). |
-| Factory Droid (`droid`) | Nonblank `DROID_CLI`, `FACTORY_PROJECT_DIR`, `DROID_PROJECT_DIR`, `DROID_PLUGIN_ROOT`, `DROID_PLUGIN_DATA` | Precedes Claude Code (mirrors `CLAUDE_*` hook vars). Factory hooks docs & .NET SDK (`DROID_CLI`). |
+| Factory Droid (`droid`) | Nonblank `DROID_CLI`, `FACTORY_SESSION_ID`, `DROID_PROTECTED_PID`, `FACTORY_PROJECT_DIR`, `DROID_PROJECT_DIR`, `DROID_PLUGIN_ROOT`, `DROID_PLUGIN_DATA` | Precedes Claude Code (mirrors `CLAUDE_*` hook vars). Verified live in `@factory/cli` 1.36.0 (`FACTORY_SESSION_ID`, `DROID_PROTECTED_PID`) + Factory hooks docs & .NET SDK (`DROID_CLI`). |
 | Muse Code (`muse-code`) | Nonblank `MUSE_RELEASE_INFO` | Precedes Claude Code. Meta coding CLI (distinct from personal agent `Muse`). `expo/agent-cli-detector`, `ai-shifu/detect-agent`. |
+| Grok Build (`grok-build`) | Exact `GROK_AGENT=1`; nonblank `GROK_SESSION_ID` | Precedes Claude Code (supports Claude Code plugin compat). `xai-org/grok-build` (`apply_grok_agent_marker` forces `GROK_AGENT=1` on agent terminals, distinct from non-`"1"` profile selectors) and [1.0.4 changelog](https://x.ai/build/changelog) (`GROK_SESSION_ID`). Verified live in `grok 1.0.112`. Distinct from Grok CLI and Grok Bot. |
+| Oh My Pi (`oh-my-pi`) | Exact `OMPCODE=1`; nonblank `OMP_BASH_SESSION`, `PI_TOOL_CALL_ID` | Precedes both Claude Code and Pi (verified live in `omp/19.7.1`: injects `CLAUDECODE=1` and exports `PI_SESSION_ID`). `can1357/oh-my-pi` (`session-processes.ts`, `tools/bash.ts`). |
 | Claude Cowork (`cowork`) | Nonempty `CLAUDE_CODE_IS_COWORK` | Also refines any `ClaudeCode` detection to `Cowork`. |
 | Claude Code (`claude-code`) | Exact `CLAUDE_CODE_CHILD_SESSION=1`; nonempty `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT`, `CLAUDE_CODE_SESSION_ID`, `CLAUDE_CODE_EXECPATH` | `CLAUDE_SESSION_ID` and `CLAUDE_PROJECT_DIR` alone do not match. |
 | Cursor CLI (`cursor-cli`) | Trimmed exact `CURSOR_EXTENSION_HOST_ROLE=agent-exec`; nonempty `CURSOR_SANDBOX` | Precedes generic `CURSOR_AGENT`. |
@@ -61,12 +63,10 @@ Predicate semantics:
 | Roo Code (`roo-code`) | Nonempty `ROO_CODE_TASK_ID`; nonblank `ROO_ACTIVE`, `ROO_CLI_RUNTIME` | Observed in third-party detectors and CLI runtimes. |
 | Crush (`crush`) | Nonempty `CRUSH` | |
 | iFlow CLI (`iflow-cli`) | Nonempty `IFLOW_CLI` | |
-| Grok Build (`grok-build`) | Nonblank `GROK_SESSION_ID` | [1.0.4 changelog](https://x.ai/build/changelog), tool commands and MCP servers. Distinct from Grok CLI and Grok Bot. |
 | Warp (`warp`) | Nonempty `OZ_RUN_ID` | Warp's agent mode (internally "Oz"). |
-| MiniMax Code (`minimax-code`) | Nonblank `MAVIS_SESSION_TRANSFER_CLIENT` | Precedes Pi and OpenCode (vendors `pi-mono` and previously embedded OpenCode). Verified in `aliyun/aliyun-cli`. |
-| Oh My Pi (`oh-my-pi`) | Nonblank `OMP_BASH_SESSION`, `PI_TOOL_CALL_ID` | Precedes Pi (Pi fork that also exports `PI_SESSION_ID`). `can1357/oh-my-pi` (`session-processes.ts`, `tools/bash.ts`). |
+| MiniMax Code (`minimax-code`) | Nonblank `MAVIS_SESSION_TRANSFER_CLIENT`, `__MAVIS_MCODE_TOOLS_BROKER_ENDPOINT` | Precedes Pi and OpenCode (vendors `pi-mono` and previously embedded OpenCode). Verified in `aliyun/aliyun-cli` and live in `@minimax-ai/code` 0.8.8 (`__MAVIS_MCODE_TOOLS_BROKER_ENDPOINT`). |
 | Pi (`pi`) | Nonempty `PI_CODING_AGENT`; nonblank `PI_SESSION_ID` | [Pi environment contract](https://github.com/earendil-works/pi/blob/fde38ed7c2f64434beffc6c0ec3b9994cb89ae23/packages/coding-agent/docs/environment-variables.md). |
-| Kiro (`kiro`) | Nonempty `KIRO_AGENT_PATH`; or nonempty `AGENT_CONTEXT_OUT` *and* `AGENT_DISPLAY_OUT` | Explicit `KIRO_AGENT_PATH` precedes the FIFO pair fallback; either FIFO variable alone is ignored. |
+| Kiro (`kiro`) | Nonempty `KIRO_AGENT_PATH`; nonblank `KIRO_SESSION_ID`; or nonempty `AGENT_CONTEXT_OUT` *and* `AGENT_DISPLAY_OUT` | Explicit `KIRO_AGENT_PATH` (legacy 1.x/2.x) and `KIRO_SESSION_ID` (verified in `kiro-cli 3.11.1` binary & embedded docs, where `KIRO_AGENT_PATH` is no longer present) precede the FIFO pair fallback; either FIFO variable alone is ignored. |
 | Firebender (`firebender`) | Nonempty `FIREBENDER_TERMINAL` | |
 | Amazon Q Developer CLI (`amazon-q-cli`) | `AWS_EXECUTION_ENV` contains `AmazonQ-For-CLI` | |
 | OpenHands (`openhands`) | `PS1` or `PROMPT_COMMAND` contains `###PS1JSON###` | Wraps terminal prompts in JSON metadata markers. |
@@ -86,6 +86,8 @@ Predicate semantics:
 | Letta Code (`letta-code`) | Nonblank `LETTA_AGENT_ID`, `LETTA_CONVERSATION_ID` | `letta-ai/letta-code` (`src/tools/impl/shell-env.ts`). |
 | Autohand Code (`autohand`) | Exact `AUTOHAND_CLI=1` | `autohandai/code-cli` (`src/actions/command.ts`); launcher-level scope. |
 | fx (`fx`) | Nonblank `FX_SESSION_ID`, `FX_AGENT`, `FX_PARENT_SESSION_ID`, `FX_BIN` | `vercel-labs/fx` (`src/core/child_env/child_env.zig`); also exports `AI_AGENT=fx`; excludes config vars (`FX_HOME`, `FX_MODEL`, `FX_THEME`, etc.). |
+| Deep Agents (`deepagents`) | Exact `DEEPAGENTS_CODE=1` | LangChain Deep Agents Code (`dcode`), [langchain-ai/deepagents#7701](https://github.com/langchain-ai/deepagents/pull/7701) (`LocalShellBackend` since v0.2.8). Verified live in `deepagents-code 0.2.27`. |
+| Freehand (`freehand`) | Nonblank `FREEHAND_SESSION` | Microsoft Freehand (`microsoft/FreeHand`, `src/freehand/runtime/agent.py` `tool_bash`). Verified live in `freehand-ai 0.1.5`; holds the session directory path rather than an opaque ID, so it is not mapped to `session_id`. |
 | Aider (`aider`) | Exact `OR_APP_NAME=Aider` | `Aider-AI/aider` (`aider/llm.py`). |
 | CodeWhale (`codewhale`) | Nonblank `CODEWHALE_AGENT_PROJECT`, `CODEWHALE_AGENT_POSTURE`, `CODEWHALE_AGENT_THREAD_ID`, `CODEWHALE_AGENT_TOOL_CALL_ID` | `codewhale-hq/Codewhale` (`crates/engine/src/tools/shell.rs`). |
 | Frontier Agent (`frontier-agent`) | Nonblank `APODEX_SESSION_ID` | `ApodexAI/FrontierAgent` (`apodex/run_layout.py`). |
@@ -96,7 +98,7 @@ Predicate semantics:
 | Manus (`manus`) | Nonblank `MANUS_ADDON_RUNTIME_SPEC_PATH`, `MANUS_ADDON_RUNTIME_SPECS_REVISION` | HF `/api/agent-harnesses`, `ai-shifu/detect-agent`. |
 | Doubao Work (`doubao-work`) | Nonblank `DOUBAO_OFFICE_AGENT_NAME` | HF `/api/agent-harnesses`, `ai-shifu/detect-agent`. |
 | Cursor (`cursor`, legacy pre-v3.7 fallback) | Nonempty `CURSOR_TRACE_ID` *and* exact `PAGER=head -n 10000 \| cat` | Older Cursor builds set `CURSOR_TRACE_ID` in every integrated terminal; the `PAGER` override distinguishes agent mode from a human terminal. Checked after explicit modern CLIs. |
-| Devin (`devin`, outer sandbox) | Nonblank `DEVIN_DIR`, `DEVIN_DISABLE_HISTEXPAND` | Outer sandbox fallback after CLIs (also checked via `/opt/.devin` in stage 3). |
+| Devin (`devin`, outer sandbox) | Nonblank `DEVIN_DIR`, `DEVIN_DISABLE_HISTEXPAND` | Outer sandbox fallback after CLIs (also checked via `/opt/.devin` in stage 3). Devin CLI [v3000.11.1+](https://docs.devin.ai/cli/changelog/stable) also exports `AI_AGENT=devin_<version>_agent` in agent shell commands (matched in stage 1 unless another agent already set `AI_AGENT`). |
 | Instinct (`instinct`, outer sandbox) | Nonblank `INSTINCT_OUTER_TOOL_USE_ID`, `INSTINCT_OUTER_TOOL_USE_STARTED_AT`, `INSTINCT_OUTER_TOOL_USE_TIMEOUT_SECONDS` | Outer sandbox fallback after CLIs. HF `/api/agent-harnesses`, `ai-shifu/detect-agent`. |
 | Today (`today`, outer sandbox) | Nonblank `TODAY_ENV` | Outer sandbox fallback after CLIs. `ai-shifu/detect-agent`. |
 | Tasks in Gemini (`gemini-tasks`, outer sandbox) | Nonblank `GEMINI_WORKSPACE_DIR` | Outer sandbox fallback after CLIs. `ai-shifu/detect-agent`. |
@@ -108,13 +110,13 @@ Predicate semantics:
 Rule precedence disambiguates compatibility shims, forks, and outer sandboxes:
 
 - **Grok Bot** precedes all **Cursor** / **Cursor CLI** rules.
-- **WorkBuddy** precedes **CodeBuddy**; **Amp**, **WorkBuddy**, **CodeBuddy**, **Qoder CLI**, **ZCode**, **Factory Droid**, and **Muse Code** precede **Claude Code**.
+- **WorkBuddy** precedes **CodeBuddy**; **Amp**, **WorkBuddy**, **CodeBuddy**, **Qoder CLI**, **ZCode**, **Factory Droid**, **Muse Code**, **Grok Build**, and **Oh My Pi** precede **Claude Code**.
 - **QwenWork** precedes **Qoder CLI** and **Qwen Code**.
 - **Cursor CLI** markers precede generic `CURSOR_AGENT`; the legacy pre-v3.7 `CURSOR_TRACE_ID` + `PAGER` fallback runs after explicit modern CLI markers.
 - **Qwen Code** and **veCLI** precede **Gemini CLI**.
-- **MiniMax Code** and **Oh My Pi** precede **Pi**.
+- **Oh My Pi** and **MiniMax Code** precede **Pi**.
 - **MiniMax Code**, **Kilo Code**, and **MiMo Code** precede **OpenCode**.
-- Explicit `KIRO_AGENT_PATH` precedes Kiro's un-namespaced `AGENT_CONTEXT_OUT` + `AGENT_DISPLAY_OUT` FIFO fallback.
+- Explicit `KIRO_AGENT_PATH` and `KIRO_SESSION_ID` precede Kiro's un-namespaced `AGENT_CONTEXT_OUT` + `AGENT_DISPLAY_OUT` FIFO fallback.
 - **Cue** precedes **Manus**.
 - Outer sandbox, VM, and terminal fallbacks (**Devin** env markers, **Instinct**, **Today**, **Tasks in Gemini**, **Jules**, and **Zed**) run at the end of stage 2 so nested CLIs invoked inside them keep their own identity.
 - Known generic names in `AI_AGENT` / `AGENT` win over all tool-specific markers; bare truthy generic values do not.
@@ -125,7 +127,7 @@ Some agents have no dedicated tool-specific environment markers and are identifi
 
 - **Standard `AI_AGENT` emitters**: `v0` (`v0`, `v0@<version>`) and `sandbase-harness` (`sandbase`; `sandbaseai/sandbase-harness`, `src/sandbox/agent-identity.ts`).
 - **Identities without safe tool-specific markers**: `replit` and `grok-cli` (`grok`); see [Intentional exclusions](#intentional-exclusions).
-- **Declaration-only OSS CLI harnesses**: `claw-code` (`claw`), `reasonix` (`deepseek-reasonix`), `deepagents` (`deep-agents`, `deep-agents-code`), `prime-agent`, `jcode`, `codebuff` (`freebuff`), `hi`, `nanobot`, `zeroclaw` (`zero-claw`), `nanoclaw` (`nano-claw`), `picoclaw` (`pico-claw`), and `ironclaw` (`iron-claw`).
+- **Declaration-only OSS CLI harnesses**: `claw-code` (`claw`), `reasonix` (`deepseek-reasonix`), `prime-agent`, `jcode`, `codebuff` (`freebuff`), `hi`, `nanobot`, `zeroclaw` (`zero-claw`), `nanoclaw` (`nano-claw`), `picoclaw` (`pico-claw`), `ironclaw` (`iron-claw`), and `pax` (`pydantic-ai-pax`).
 
 ### 3. Filesystem signals
 
@@ -182,6 +184,7 @@ The value is opaque: pair it with `agent.id` (or call `agent.scoped_session_id()
 | Muse | `JARVIS_SESSION_ID` (nonblank) | Read only after Muse identity is established (`JARVIS_SESSION_ID` alone never establishes identity). |
 | Frontier Agent | `APODEX_SESSION_ID` (nonblank) | Resumable run session ID. |
 | fx | `FX_SESSION_ID` (nonblank) | Top-level conversation session ID (stripped by `fx` when absent). |
+| Factory Droid | `FACTORY_SESSION_ID` (nonblank) | Injected into headless `Execute` tool subprocesses (verified live in `@factory/cli` 1.36.0). |
 
 `DSH_PTY_SESSION_ID`, `KILO_RUN_ID`, `HERMES_SESSION_THREAD_ID`, and W3C trace context are not used as session IDs. Junie's observed `MATTERHORN_SESSION_ID` is not mapped, and there is no `GEMINI_CLI_SESSION_ID` rule.
 
@@ -204,7 +207,7 @@ Known propagation controls:
 
 ## Intentional exclusions
 
-- **Credentials, configuration, and workspace IDs**: `COPILOT_GITHUB_TOKEN`, `COPILOT_MODEL`, `COPILOT_ALLOW_ALL`, bare `REPL_ID`, and bare `GROK_AGENT` do not trigger detection. Credentials and configuration flags do not establish agent execution, and matching a token would also expose it in detection output. [`GROK_AGENT` is a profile selector](https://docs.x.ai/build/settings/reference#environment-variables). `GrokCli` and `Replit` remain available through their generic `AI_AGENT` / `AGENT` names (`grok` / `grok-cli` and `replit`).
+- **Credentials, configuration, and workspace IDs**: `COPILOT_GITHUB_TOKEN`, `COPILOT_MODEL`, `COPILOT_ALLOW_ALL`, bare `REPL_ID`, and non-`"1"` `GROK_AGENT` profile values do not trigger detection. Credentials and configuration flags do not establish agent execution, and matching a token would also expose it in detection output. In Grok Build, [`GROK_AGENT` doubles as a profile selector](https://docs.x.ai/build/settings/reference#environment-variables), while agent-spawned terminals explicitly force `GROK_AGENT=1` (`apply_grok_agent_marker`); accordingly only exact `GROK_AGENT=1` matches `GrokBuild`, while arbitrary profile values remain ignored. `GrokCli` and `Replit` remain available through their generic `AI_AGENT` / `AGENT` names (`grok` / `grok-cli` and `replit`).
 - **DeepSeek Harness ambient/config vars**: `DSH_SESSION_ID` alone does not trigger detection because the [human web terminal also receives it](https://github.com/deepseek-ai/deepseek-harness/blob/00102833dfaee1da9f48a3a8eae9d34005a75218/packages/api/terminal-controller/src/index.ts#L346). `DEEPSEEK_API_KEY`, `DSH_HOME`, `DSH_PROFILE`, and `DSH_PROFILE_DIR` are not identity rules. Model selection in another harness does not identify that harness as DeepSeek Harness or Qwen Code.
 - **Qwen Live Harness**: Qwen Live Harness delegates to other coding harnesses. Its settings and `QWEN_CODE_NO_RELAUNCH` do not establish Qwen Code execution or a separate Qwen Live identity; the underlying executor is identified when its own marker is present.
 - **Ambient editor and shell variables**: Bare `CURSOR_TRACE_ID` (without legacy `PAGER` override), bare `ZED_TERM` (without ACP pager overrides), `CODEIUM_EDITOR_APP_ROOT`, `FX_HOME` / `FX_MODEL` / `FX_THEME`, `AGENT_SESSION_ID` alone, `JARVIS_SESSION_ID` alone, `CLAUDE_SESSION_ID` / `CLAUDE_PROJECT_DIR` alone, and single Kiro FIFO variables (`AGENT_CONTEXT_OUT` or `AGENT_DISPLAY_OUT` alone) are intentionally ignored.
@@ -217,6 +220,6 @@ The [captured inventory](../tests/harnesses/inventory/observed.json) records exa
 - **Documentation- and source-backed rules** (such as Grok Build and many IDE/cloud harnesses) rely on vendor changelogs, official docs, or upstream source code without a live probe in the captured inventory. Controlled runs and source inspection do not cover every installed version, OS, IDE surface, human-command path, nested invocation, or resumed session.
 - **Known gaps**:
   - **Cline CLI**: Observed wrapper/connector variables also appear in a non-agent command control, leaving a CLI detection gap.
-  - **Goose**: Goose 1.52.0 (pinned in `harnesses.json`) exposes only generic `AGENT_SESSION_ID` plus inherited provider/model configuration; Goose 1.60.0+ restored `AGENT=goose` and `GOOSE_TERMINAL=1` for developer shell commands.
+  - **Goose (historical gap in 1.27–1.5x)**: Goose 1.27–1.5x exposed only generic `AGENT_SESSION_ID` plus inherited provider/model configuration; Goose 1.60.0+ restored `AGENT=goose` and `GOOSE_TERMINAL=1` for developer shell commands (verified in `observed.json` at Goose 1.63.0).
   - **Junie**: `JUNIE_SHIM_PATH` identifies launcher ancestry; interactive human-command controls remain inconclusive.
   - **Legacy rule evidence**: Older community-contributed rules remain subject to ongoing evidence review in [issue #5](https://github.com/sdairs/is-ai-agent/issues/5).
