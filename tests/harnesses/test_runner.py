@@ -2,10 +2,12 @@
 import io
 import json
 import subprocess
+import tempfile
 import threading
 import unittest
 import urllib.request
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 from unittest.mock import patch
 
 import gateway
@@ -27,6 +29,57 @@ class VersionWorkflowTests(unittest.TestCase):
                     run.override_version("qwen-code", version)
             with self.assertRaises(ValueError):
                 run.override_version("goose", "9999.0.0")
+
+    def test_prebuilt_probe_validation_and_fingerprint(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            missing = tmp / "missing-probe"
+            with self.assertRaises(ValueError):
+                run.resolve_probe_bin(str(missing))
+
+            empty = tmp / "empty-probe"
+            empty.write_bytes(b"")
+            with self.assertRaises(ValueError):
+                run.resolve_probe_bin(str(empty))
+
+            probe_a = tmp / "probe-a"
+            probe_b = tmp / "probe-b"
+            probe_a.write_bytes(b"binary-a")
+            probe_b.write_bytes(b"binary-b")
+            link = tmp / "probe-link"
+            link.symlink_to(probe_a)
+            with self.assertRaises(ValueError):
+                run.resolve_probe_bin(str(link))
+
+            self.assertEqual(run.resolve_probe_bin(str(probe_a)), probe_a)
+            fp_default = run.build_fingerprint()
+            fp_a = run.build_fingerprint(probe_a)
+            fp_b = run.build_fingerprint(probe_b)
+            self.assertNotEqual(fp_default, fp_a)
+            self.assertNotEqual(fp_a, fp_b)
+
+    def test_build_probe_binary_does_not_mutate_manifest(self):
+        original_toml = (run.ROOT / "Cargo.toml").read_bytes()
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            out_bin = tmp / "agent-probe"
+            built = run.build_probe_binary(out_bin)
+            self.assertEqual(built, out_bin)
+            self.assertTrue(out_bin.is_file())
+            self.assertEqual(original_toml, (run.ROOT / "Cargo.toml").read_bytes())
+
+            artifact = tmp / "probe.json"
+            nonce = "a" * 32
+            res = subprocess.run(
+                [str(out_bin), str(artifact), nonce],
+                capture_output=True,
+                text=True,
+                check=True,
+                env={"PATH": "/usr/bin:/bin"},
+            )
+            record = run.validate_probe(json.loads(res.stdout), nonce)
+            self.assertEqual(json.loads(artifact.read_text()), record)
+            self.assertIsNone(record["agent"])
 
     def test_comparison_requires_execution_and_valid_report_schema(self):
         record = {"harness": "qwen-code", "platform": "linux/amd64", "stage": "complete",

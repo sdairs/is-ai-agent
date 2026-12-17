@@ -41,11 +41,12 @@ gh release create vX.Y.Z --generate-notes
 
 Publishing the GitHub Release triggers [`.github/workflows/release.yml`](../.github/workflows/release.yml), which executes:
 
-1. **`verify`** — checks `--tag vX.Y.Z` against `VERSION` and all manifests, verifies codegen and docs, runs every language's native test suite, runs the 7-language conformance suite (`spec/conformance.json` + `tests/harnesses/inventory/observed.json`), and validates package contents across all 7 languages.
-2. **`binaries`** — builds and attaches the 6 Rust CLI target archives + `.sha256` checksums to the GitHub Release.
-3. **`cpp-release-asset`** — attaches `is_ai_agent.hpp` and `is_ai_agent.hpp.sha256` to the GitHub Release.
-4. **`publish-*` (parallel, `environment: release`)** — publishes to crates.io, npm, PyPI, Go module proxy, NuGet, and Maven Central.
-5. **`homebrew`** — updates `Formula/is-ai-agent.rb` in `sdairs/homebrew-tap` once CLI binaries and crates.io succeed.
+1. **`prepare`** — resolves the release tag/targets and fails fast if `--tag vX.Y.Z` does not match `VERSION`/all manifests or if generated files are stale.
+2. **`verify` + `build-binaries` (parallel)** — `verify` runs every language's native test suite, verifies `docs/agents.md`, runs the 7-language conformance suite (`spec/conformance.json` + `tests/harnesses/inventory/observed.json`), and validates package contents across all 7 languages. In parallel (with read-only permissions and `dry-run: true`), `build-binaries` compiles all 6 Rust CLI target archives + `.sha256` checksums across 4 pinned OS runners (`ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-26`, `windows-2025`).
+3. **`upload-binaries`** — once both `verify` and `build-binaries` succeed, verifies all 6 archives against their `.sha256` checksums and attaches them to the GitHub Release.
+4. **`cpp-release-asset`** — once `verify` succeeds, attaches `is_ai_agent.hpp` and `is_ai_agent.hpp.sha256` to the GitHub Release.
+5. **`publish-*` (parallel, `environment: release`)** — once `verify` succeeds, idempotently publishes to crates.io, npm, PyPI, Go module proxy, NuGet, and Maven Central.
+6. **`homebrew`** — updates `Formula/is-ai-agent.rb` in `sdairs/homebrew-tap` once `verify` and CLI binary uploads succeed.
 
 ### 4. Retrying individual publish targets
 
@@ -95,7 +96,7 @@ All publish jobs run under `environment: release`.
    - **Repository**: `is-ai-agent`
    - **Workflow filename**: `release.yml`
    - **Environment name**: `release`
-4. Once Trusted Publishing is configured, remove `NPM_TOKEN` (if added). `release.yml` installs `npm@latest` (>= 11.5.1, required for npm OIDC Trusted Publishing), sets `permissions: { contents: read, id-token: write }`, and runs `npm publish --provenance --access public`. If `NPM_TOKEN` is set, `release.yml` falls back to token auth automatically.
+4. Once Trusted Publishing is configured, remove `NPM_TOKEN` (if added). `release.yml` ensures npm is `>= 11.5.1` (already bundled with Node 24, upgrading within `^11.5.1` only if needed), sets `permissions: { contents: read, id-token: write }`, and runs `npm publish --provenance --access public`. If `NPM_TOKEN` is set, `release.yml` falls back to token auth automatically.
 
 ### 3. PyPI (`is-ai-agent`)
 

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import re
@@ -18,6 +19,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ALL_LANGS = ("rust", "go", "js", "python", "java", "csharp", "cpp")
+
+
+def dotnet_env() -> dict[str, str]:
+    env = dict(os.environ)
+    env.setdefault("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
+    env.setdefault("DOTNET_NOLOGO", "1")
+    env.setdefault("DOTNET_SKIP_FIRST_TIME_EXPERIENCE", "1")
+    return env
 
 
 def resolve_tool(name: str, env: dict[str, str]) -> tuple[str, dict[str, str]]:
@@ -311,14 +320,16 @@ def check_csharp(tmp: Path, **_kwargs) -> str:
         "-v",
         "q",
     ]
+    env = dotnet_env()
     try:
-        run_cmd(base_cmd, cwd=ROOT, label="dotnet pack")
+        run_cmd(base_cmd, cwd=ROOT, env=env, label="dotnet pack")
     except RuntimeError as exc:
         if "Unable to load the service index" not in str(exc):
             raise
         run_cmd(
             [*base_cmd, f"-p:RestoreSources={empty_source}"],
             cwd=ROOT,
+            env=env,
             label="dotnet pack (offline)",
         )
 
@@ -447,20 +458,44 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Passed through to .github/scripts/check-package.py for Rust.",
     )
+    parser.add_argument(
+        "-j",
+        "--jobs",
+        type=int,
+        default=0,
+        help="Max concurrent language package checks (default: 0 = all selected in parallel).",
+    )
     args = parser.parse_args(argv)
+
+    if args.jobs < 0:
+        parser.error("--jobs must be >= 0")
 
     selected = list(dict.fromkeys(args.langs)) if args.langs else list(ALL_LANGS)
     failures: list[tuple[str, str]] = []
 
+    def run_check(lang: str, tmp: Path) -> tuple[bool, str]:
+        try:
+            return True, CHECKS[lang](tmp, allow_dirty=args.allow_dirty)
+        except Exception as exc:  # noqa: BLE001
+            return False, str(exc)
+
+    max_workers = len(selected) if args.jobs == 0 else min(args.jobs, len(selected))
     with tempfile.TemporaryDirectory(prefix="is-ai-agent-pkgcheck-") as tmp_str:
         tmp = Path(tmp_str)
+        if max_workers <= 1:
+            results = {lang: run_check(lang, tmp) for lang in selected}
+        else:
+            with ThreadPoolExecutor(max_workers=max_workers) as executor:
+                futures = {lang: executor.submit(run_check, lang, tmp) for lang in selected}
+                results = {lang: futures[lang].result() for lang in selected}
+
         for lang in selected:
-            try:
-                summary = CHECKS[lang](tmp, allow_dirty=args.allow_dirty)
-                print(f"[PASS] {lang:<8} {summary}")
-            except Exception as exc:  # noqa: BLE001
-                print(f"[FAIL] {lang:<8} {exc}", file=sys.stderr)
-                failures.append((lang, str(exc)))
+            ok, message = results[lang]
+            if ok:
+                print(f"[PASS] {lang:<8} {message}")
+            else:
+                print(f"[FAIL] {lang:<8} {message}", file=sys.stderr)
+                failures.append((lang, message))
 
     if failures:
         print(f"\nPackage checks FAILED for: {', '.join(lang for lang, _ in failures)}", file=sys.stderr)

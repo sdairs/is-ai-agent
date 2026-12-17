@@ -4,7 +4,9 @@ import argparse
 import hashlib
 import html
 import json
+import os
 import re
+import shutil
 import subprocess
 import tempfile
 import time
@@ -17,7 +19,8 @@ ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 HARNESS = json.loads((HERE / "harnesses.json").read_text())
 GATEWAY_IMAGE = "python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
-BUILD_FILES = ["Cargo.toml", "Cargo.lock", "src/lib.rs", "src/generated.rs", "examples/detect.rs", "tests/harnesses/probe.rs",
+PROBE_BUILD_FILES = ["Cargo.toml", "Cargo.lock", "src/lib.rs", "src/generated.rs", "examples/detect.rs", "tests/harnesses/probe.rs"]
+BUILD_FILES = [*PROBE_BUILD_FILES,
                "tests/harnesses/install.mjs", "tests/harnesses/Dockerfile", "tests/harnesses/entrypoint.mjs", "tests/harnesses/discover.mjs", "tests/harnesses/harnesses.json"]
 MARKERS = {
     "PI_CODING_AGENT", "PI_SESSION_ID", "QWEN_CODE", "GEMINI_CLI",
@@ -96,10 +99,53 @@ def read_artifact(path, nonce, validator=validate_discovery):
     return validator(json.loads(path.read_text()), nonce)
 
 
-def build_fingerprint():
+def resolve_probe_bin(explicit=None):
+    raw = explicit if explicit is not None else os.environ.get("IS_AI_AGENT_PROBE_BIN")
+    if not raw:
+        return None
+    path = Path(raw)
+    if path.is_symlink() or not path.is_file():
+        raise ValueError(f"Prebuilt probe binary must be a regular file: {path}")
+    size = path.stat().st_size
+    if size == 0 or size > 50 * 1024 * 1024:
+        raise ValueError(f"Prebuilt probe binary has unexpected size ({size} bytes): {path}")
+    return path
+
+
+def build_probe_binary(output_path, target=None):
+    """Build the lab-only agent-probe binary in a disposable directory."""
+    output = Path(output_path)
+    with tempfile.TemporaryDirectory(prefix="agent-probe-build-") as name:
+        build_dir = Path(name)
+        for relative in PROBE_BUILD_FILES:
+            destination = build_dir / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes((ROOT / relative).read_bytes())
+        cargo_toml = build_dir / "Cargo.toml"
+        cargo_toml.write_text(
+            cargo_toml.read_text() + '\n[[example]]\nname = "probe"\npath = "tests/harnesses/probe.rs"\n'
+        )
+        cmd = ["cargo", "build", "--locked", "--release", "--example", "probe"]
+        if target:
+            cmd += ["--target", target]
+        subprocess.run(cmd, cwd=build_dir, check=True)
+        built = (
+            build_dir / "target" / target / "release" / "examples" / "probe"
+            if target
+            else build_dir / "target" / "release" / "examples" / "probe"
+        )
+        output.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(built, output)
+        output.chmod(0o755)
+    return output
+
+
+def build_fingerprint(probe_bin=None):
     digest = hashlib.sha256()
     for relative in BUILD_FILES:
         digest.update(relative.encode() + b"\0" + build_input(relative) + b"\0")
+    if probe_bin is not None:
+        digest.update(b"prebuilt/agent-probe\0" + Path(probe_bin).read_bytes() + b"\0")
     return digest.hexdigest()
 
 
@@ -121,7 +167,7 @@ def docker(*args, check=True, timeout=180):
     return result
 
 
-def build(harness, image):
+def build(harness, image, probe_bin=None):
     # Explicit allowlist: .git, local secrets, research, and artifacts never enter
     # the build context, even if an unrelated .dockerignore changes later.
     with tempfile.TemporaryDirectory(prefix="agent-test-build-") as name:
@@ -130,11 +176,19 @@ def build(harness, image):
             destination = context / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_bytes(build_input(relative))
+        build_args = []
+        if probe_bin is not None:
+            staged_probe = context / "prebuilt" / "agent-probe"
+            staged_probe.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(probe_bin, staged_probe)
+            staged_probe.chmod(0o755)
+            build_args += ["--build-arg", "PROBE_SOURCE=prebuilt"]
         spec = HARNESS[harness]
         print(f"Building isolated {harness} {spec['version']} image...", flush=True)
         # Build contains no credentials; normal progress is useful for long pulls.
         subprocess.run(["docker", "build", "-f", str(context / "tests/harnesses/Dockerfile"),
-                        "--label", "is-ai-agent.build-sha256=" + build_fingerprint(),
+                        "--label", "is-ai-agent.build-sha256=" + build_fingerprint(probe_bin),
+                        *build_args,
                         "--build-arg", "HARNESS_PACKAGE=" + spec["package"],
                         "--build-arg", "HARNESS_VERSION=" + spec["version"],
                         "-t", image, str(context)], check=True)
@@ -281,13 +335,14 @@ def classify_result(report):
 
 
 def run(args):
+    probe_bin = resolve_probe_bin(getattr(args, "probe_bin", None))
     spec = HARNESS[args.harness]
     image = f"is-ai-agent-test-{args.harness}:{spec['version']}"
     if not args.skip_build:
-        build(args.harness, image)
+        build(args.harness, image, probe_bin=probe_bin)
     image_fingerprint = docker("image", "inspect", image, "--format",
                                '{{index .Config.Labels "is-ai-agent.build-sha256"}}').stdout.strip()
-    if image_fingerprint != build_fingerprint():
+    if image_fingerprint != build_fingerprint(probe_bin):
         raise ValueError("Image is stale; run again without --skip-build")
 
     run_id = uuid.uuid4().hex
@@ -427,7 +482,14 @@ if __name__ == "__main__":
     parser.add_argument("--skip-build", action="store_true", help="Use an already-built image for unchanged source")
     parser.add_argument("--discover", action="store_true", help="Compare configured and tool environments with exact values (mock only)")
     parser.add_argument("--version", help="Select a reviewed version or trial an exact npm release without changing the manifest")
+    parser.add_argument("--probe-bin", help="Use a prebuilt Linux agent-probe binary instead of compiling Rust inside Docker")
+    parser.add_argument("--build-probe", help="Build the lab-only agent-probe binary to this path and exit")
+    parser.add_argument("--probe-target", help="Optional Cargo target triple for --build-probe (e.g. x86_64-unknown-linux-musl)")
     args = parser.parse_args()
+    if args.build_probe:
+        output = build_probe_binary(args.build_probe, target=args.probe_target)
+        print(f"Built agent-probe: {output}")
+        raise SystemExit(0)
     if args.version:
         override_version(args.harness, args.version)
     raise SystemExit(run(args))
