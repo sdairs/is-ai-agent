@@ -2,7 +2,7 @@
 
 # Supported AI Agents
 
-`is-ai-agent` recognizes **79 canonical agents** (**31** with subprocess `session_id` support).
+`is-ai-agent` recognizes **81 canonical agents** (**32** with subprocess `session_id` support).
 
 Every canonical slug is accepted via `AI_AGENT` and `AGENT` (case-insensitively, including `@version` and `_<digit>...` suffixes); the **Generic Aliases** column lists additional accepted names. For full marker predicates, precedence rules, exclusions, and session ID lifecycle notes, see [docs/detection.md](detection.md).
 
@@ -15,31 +15,32 @@ You can also query this catalog directly from the CLI with `is-ai-agent --list` 
 | Amp | `amp` | — | yes |
 | Antigravity | `antigravity` | — | yes |
 | AstrBot | `astrbot` | — | — |
-| Augment | `augment` | `augment-cli` | — |
+| Augment | `augment` | `augment-cli`, `auggie` | — |
 | Autohand Code | `autohand` | `autohand-code` | — |
-| Claude Code | `claude-code` | `claude`, `claudecode` | yes |
+| Claude Code | `claude-code` | `claude`, `claudecode`, `claude_code` | yes |
 | Claw Code | `claw-code` | `claw` | — |
 | Cline | `cline` | — | yes |
 | CodeBuddy | `codebuddy` | — | yes |
 | Codebuff | `codebuff` | `freebuff` | — |
 | CodeWhale | `codewhale` | — | yes |
-| OpenAI Codex | `codex` | — | yes |
-| Claude Cowork | `cowork` | — | yes |
+| OpenAI Codex | `codex` | `codex-cli`, `codex_cli` | yes |
+| Claude Cowork | `cowork` | `claude-cowork` | yes |
 | Crush | `crush` | — | yes |
 | Cue | `cue` | — | — |
 | Cursor | `cursor` | — | yes |
 | Cursor CLI | `cursor-cli` | — | yes |
-| Deep Agents | `deepagents` | `deep-agents`, `deep-agents-code` | — |
+| Deep Agents | `deepagents` | `deep-agents`, `deep-agents-code`, `deepagents-code`, `dcode` | — |
 | DeepSeek Harness | `deepseek-harness` | `dsh` | yes |
 | Devin | `devin` | — | — |
 | Doubao Work | `doubao-work` | `doubaowork` | — |
-| Factory Droid | `droid` | `factory-droid`, `factory` | — |
+| Factory Droid | `droid` | `factory-droid`, `factory` | yes |
 | Firebender | `firebender` | — | — |
+| Freehand | `freehand` | `freehand-ai` | — |
 | Frontier Agent | `frontier-agent` | `apodex` | yes |
 | fx | `fx` | `vercel-fx` | yes |
-| Gemini CLI | `gemini-cli` | `gemini` | — |
+| Gemini CLI | `gemini-cli` | `gemini`, `gemini_cli` | — |
 | Tasks in Gemini | `gemini-tasks` | `gemini-spark` | — |
-| GitHub Copilot | `github-copilot` | `github-copilot-cli`, `github_copilot_vscode_agent`, `github_copilot_app_agent`, `github_copilot_cloud_agent` | yes |
+| GitHub Copilot | `github-copilot` | `copilot`, `copilot-cli`, `github_copilot`, `github-copilot-cli`, `github_copilot_vscode_agent`, `github_copilot_app_agent`, `github_copilot_cloud_agent` | yes |
 | Goose | `goose` | — | yes |
 | Grok Bot | `grok-bot` | `grokbot` | yes |
 | Grok Build | `grok-build` | — | yes |
@@ -66,8 +67,9 @@ You can also query this catalog directly from the CLI with `is-ai-agent --list` 
 | NanoClaw | `nanoclaw` | `nano-claw` | — |
 | Oh My Pi | `oh-my-pi` | `omp` | yes |
 | OpenClaw | `openclaw` | — | — |
-| OpenCode | `opencode` | — | yes |
+| OpenCode | `opencode` | `open_code` | yes |
 | OpenHands | `openhands` | — | — |
+| Pax | `pax` | `pydantic-ai-pax` | — |
 | Pi | `pi` | — | yes |
 | PicoClaw | `picoclaw` | `pico-claw` | — |
 | Prime Agent | `prime-agent` | — | — |

@@ -4,7 +4,7 @@ Detect whether the current process is being invoked by an AI coding agent, and i
 
 - **Zero runtime dependencies** (pure Python 3.9+ standard library)
 - **Fully typed** (PEP 561 `py.typed`)
-- **Identical detection rules** generated from the shared [`spec/rules.json`](https://github.com/sdairs/is-ai-agent/blob/main/spec/rules.json) across 79 known agents
+- **Identical detection rules** generated from the shared [`spec/rules.json`](https://github.com/sdairs/is-ai-agent/blob/main/spec/rules.json) across 81 known agents
 
 ## Installation
 

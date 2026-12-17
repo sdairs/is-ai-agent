@@ -37,7 +37,7 @@ using UEnvMap = std::unordered_map<std::string, std::string>;
 
 void test_agent_metadata_and_roundtrip() {
     const auto& all = is_ai_agent::all_agent_ids();
-    CHECK(all.size() == 79);
+    CHECK(all.size() == 81);
     CHECK(!is_ai_agent::is_known(is_ai_agent::AgentId::Unknown));
     CHECK(is_ai_agent::to_string(is_ai_agent::AgentId::Unknown) == "unknown");
     CHECK(is_ai_agent::agent_name(is_ai_agent::AgentId::Unknown) == "AI agent");

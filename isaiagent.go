@@ -920,9 +920,9 @@ func classifyGenericValue(value string) AgentID {
 		base = head
 	}
 
-	if head, tail, found := strings.Cut(base, "_"); found {
-		if len(tail) > 0 && tail[0] >= '0' && tail[0] <= '9' {
-			return classifyAgentValue(head)
+	for i := 0; i+1 < len(base); i++ {
+		if base[i] == '_' && base[i+1] >= '0' && base[i+1] <= '9' {
+			return classifyAgentValue(base[:i])
 		}
 	}
 

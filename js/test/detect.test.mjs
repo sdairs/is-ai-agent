@@ -24,7 +24,7 @@ import {
 describe("AgentId metadata and parsing", () => {
   it("lists all known agent IDs without Unknown", () => {
     const ids = allAgentIds();
-    assert.equal(ids.length, 79);
+    assert.equal(ids.length, 81);
     assert.equal(ids, ALL_AGENT_IDS);
     assert.equal(ids.includes(AgentId.Unknown), false);
     for (const id of ids) {

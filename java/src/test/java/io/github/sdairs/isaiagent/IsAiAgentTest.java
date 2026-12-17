@@ -18,7 +18,7 @@ public final class IsAiAgentTest {
 
     public void testAllKnownAgentsCountAndOrder() {
         List<AgentId> all = AgentId.all();
-        assertEquals(79, all.size(), "expected 79 known agents");
+        assertEquals(81, all.size(), "expected 81 known agents");
         assertEquals(AgentId.CLAUDE_CODE, all.get(0), "first agent should be CLAUDE_CODE");
         assertFalse(all.contains(AgentId.UNKNOWN), "all() must exclude UNKNOWN");
         assertFalse(AgentId.UNKNOWN.isKnown(), "UNKNOWN.isKnown() must be false");

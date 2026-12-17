@@ -112,7 +112,7 @@ export const AgentId = {
   ClawCode: "claw-code",
   /** Reasonix CLI (declaration-only via `AI_AGENT` / `AGENT`). */
   Reasonix: "reasonix",
-  /** LangChain Deep Agents Code (declaration-only via `AI_AGENT` / `AGENT`). */
+  /** LangChain Deep Agents Code (`dcode`). */
   DeepAgents: "deepagents",
   /** Prime Intellect Prime Agent (declaration-only via `AI_AGENT` / `AGENT`). */
   PrimeAgent: "prime-agent",
@@ -160,6 +160,10 @@ export const AgentId = {
   Windsurf: "windsurf",
   /** AstrBot CLI. */
   AstrBot: "astrbot",
+  /** Microsoft Freehand coding agent harness. */
+  Freehand: "freehand",
+  /** Pydantic AI Pax coding agent (declaration-only via `AI_AGENT` / `AGENT`). */
+  Pax: "pax",
   /** An agent signal was detected, but its specific identity is not known. */
   Unknown: "unknown",
 } as const;
@@ -290,13 +294,15 @@ export const ALL_AGENT_IDS: readonly KnownAgentId[] = [
   AgentId.Jules,
   AgentId.Windsurf,
   AgentId.AstrBot,
+  AgentId.Freehand,
+  AgentId.Pax,
 ];
 
 export const AGENT_META: Readonly<Record<AgentId, AgentMeta>> = {
   [AgentId.ClaudeCode]: {
     id: AgentId.ClaudeCode,
     name: "Claude Code",
-    aliases: ["claude-code", "claude", "claudecode"],
+    aliases: ["claude-code", "claude", "claudecode", "claude_code"],
     sessionVars: [
       { op: "nonempty", var: "CLAUDE_CODE_SESSION_ID" },
     ],
@@ -322,13 +328,13 @@ export const AGENT_META: Readonly<Record<AgentId, AgentMeta>> = {
   [AgentId.GeminiCli]: {
     id: AgentId.GeminiCli,
     name: "Gemini CLI",
-    aliases: ["gemini-cli", "gemini"],
+    aliases: ["gemini-cli", "gemini", "gemini_cli"],
     sessionVars: [],
   },
   [AgentId.Codex]: {
     id: AgentId.Codex,
     name: "OpenAI Codex",
-    aliases: ["codex"],
+    aliases: ["codex", "codex-cli", "codex_cli"],
     sessionVars: [
       { op: "nonempty", var: "CODEX_THREAD_ID" },
     ],
@@ -336,7 +342,7 @@ export const AGENT_META: Readonly<Record<AgentId, AgentMeta>> = {
   [AgentId.Augment]: {
     id: AgentId.Augment,
     name: "Augment",
-    aliases: ["augment", "augment-cli"],
+    aliases: ["augment", "augment-cli", "auggie"],
     sessionVars: [],
   },
   [AgentId.Cline]: {
@@ -350,7 +356,7 @@ export const AGENT_META: Readonly<Record<AgentId, AgentMeta>> = {
   [AgentId.OpenCode]: {
     id: AgentId.OpenCode,
     name: "OpenCode",
-    aliases: ["opencode"],
+    aliases: ["opencode", "open_code"],
     sessionVars: [
       { op: "nonblank", var: "OPENCODE_SESSION_ID" },
     ],
@@ -401,7 +407,7 @@ export const AGENT_META: Readonly<Record<AgentId, AgentMeta>> = {
   [AgentId.GitHubCopilot]: {
     id: AgentId.GitHubCopilot,
     name: "GitHub Copilot",
-    aliases: ["github-copilot", "github-copilot-cli", "github_copilot_vscode_agent", "github_copilot_app_agent", "github_copilot_cloud_agent"],
+    aliases: ["github-copilot", "copilot", "copilot-cli", "github_copilot", "github-copilot-cli", "github_copilot_vscode_agent", "github_copilot_app_agent", "github_copilot_cloud_agent"],
     sessionVars: [
       { op: "nonempty", var: "COPILOT_AGENT_SESSION_ID" },
       { op: "nonempty", var: "COPILOT_AGENT_JOB_ID" },
@@ -446,7 +452,7 @@ export const AGENT_META: Readonly<Record<AgentId, AgentMeta>> = {
   [AgentId.Cowork]: {
     id: AgentId.Cowork,
     name: "Claude Cowork",
-    aliases: ["cowork"],
+    aliases: ["cowork", "claude-cowork"],
     sessionVars: [
       { op: "nonempty", var: "CLAUDE_CODE_SESSION_ID" },
     ],
@@ -637,7 +643,9 @@ export const AGENT_META: Readonly<Record<AgentId, AgentMeta>> = {
     id: AgentId.Droid,
     name: "Factory Droid",
     aliases: ["droid", "factory-droid", "factory"],
-    sessionVars: [],
+    sessionVars: [
+      { op: "nonblank", var: "FACTORY_SESSION_ID" },
+    ],
   },
   [AgentId.OhMyPi]: {
     id: AgentId.OhMyPi,
@@ -688,7 +696,7 @@ export const AGENT_META: Readonly<Record<AgentId, AgentMeta>> = {
   [AgentId.DeepAgents]: {
     id: AgentId.DeepAgents,
     name: "Deep Agents",
-    aliases: ["deepagents", "deep-agents", "deep-agents-code"],
+    aliases: ["deepagents", "deep-agents", "deep-agents-code", "deepagents-code", "dcode"],
     sessionVars: [],
   },
   [AgentId.PrimeAgent]: {
@@ -835,6 +843,18 @@ export const AGENT_META: Readonly<Record<AgentId, AgentMeta>> = {
     aliases: ["astrbot"],
     sessionVars: [],
   },
+  [AgentId.Freehand]: {
+    id: AgentId.Freehand,
+    name: "Freehand",
+    aliases: ["freehand", "freehand-ai"],
+    sessionVars: [],
+  },
+  [AgentId.Pax]: {
+    id: AgentId.Pax,
+    name: "Pax",
+    aliases: ["pax", "pydantic-ai-pax"],
+    sessionVars: [],
+  },
   [AgentId.Unknown]: {
     id: AgentId.Unknown,
     name: "AI agent",
@@ -847,15 +867,21 @@ export const ALIAS_TO_AGENT_ID: Readonly<Record<string, KnownAgentId>> = {
   "claude-code": AgentId.ClaudeCode,
   "claude": AgentId.ClaudeCode,
   "claudecode": AgentId.ClaudeCode,
+  "claude_code": AgentId.ClaudeCode,
   "cursor": AgentId.Cursor,
   "cursor-cli": AgentId.CursorCli,
   "gemini-cli": AgentId.GeminiCli,
   "gemini": AgentId.GeminiCli,
+  "gemini_cli": AgentId.GeminiCli,
   "codex": AgentId.Codex,
+  "codex-cli": AgentId.Codex,
+  "codex_cli": AgentId.Codex,
   "augment": AgentId.Augment,
   "augment-cli": AgentId.Augment,
+  "auggie": AgentId.Augment,
   "cline": AgentId.Cline,
   "opencode": AgentId.OpenCode,
+  "open_code": AgentId.OpenCode,
   "trae": AgentId.Trae,
   "goose": AgentId.Goose,
   "amp": AgentId.Amp,
@@ -863,6 +889,9 @@ export const ALIAS_TO_AGENT_ID: Readonly<Record<string, KnownAgentId>> = {
   "replit": AgentId.Replit,
   "antigravity": AgentId.Antigravity,
   "github-copilot": AgentId.GitHubCopilot,
+  "copilot": AgentId.GitHubCopilot,
+  "copilot-cli": AgentId.GitHubCopilot,
+  "github_copilot": AgentId.GitHubCopilot,
   "github-copilot-cli": AgentId.GitHubCopilot,
   "github_copilot_vscode_agent": AgentId.GitHubCopilot,
   "github_copilot_app_agent": AgentId.GitHubCopilot,
@@ -880,6 +909,7 @@ export const ALIAS_TO_AGENT_ID: Readonly<Record<string, KnownAgentId>> = {
   "roo": AgentId.RooCode,
   "roocode": AgentId.RooCode,
   "cowork": AgentId.Cowork,
+  "claude-cowork": AgentId.Cowork,
   "codebuddy": AgentId.CodeBuddy,
   "grok-cli": AgentId.GrokCli,
   "grok": AgentId.GrokCli,
@@ -948,6 +978,8 @@ export const ALIAS_TO_AGENT_ID: Readonly<Record<string, KnownAgentId>> = {
   "deepagents": AgentId.DeepAgents,
   "deep-agents": AgentId.DeepAgents,
   "deep-agents-code": AgentId.DeepAgents,
+  "deepagents-code": AgentId.DeepAgents,
+  "dcode": AgentId.DeepAgents,
   "prime-agent": AgentId.PrimeAgent,
   "jcode": AgentId.Jcode,
   "codebuff": AgentId.Codebuff,
@@ -985,6 +1017,10 @@ export const ALIAS_TO_AGENT_ID: Readonly<Record<string, KnownAgentId>> = {
   "windsurf": AgentId.Windsurf,
   "cascade": AgentId.Windsurf,
   "astrbot": AgentId.AstrBot,
+  "freehand": AgentId.Freehand,
+  "freehand-ai": AgentId.Freehand,
+  "pax": AgentId.Pax,
+  "pydantic-ai-pax": AgentId.Pax,
 };
 
 export const GENERIC_VARS: readonly string[] = ["AI_AGENT", "AGENT"];
@@ -1026,11 +1062,18 @@ export const RULES: readonly DetectionRule[] = [
   { agent: AgentId.ZCode, predicate: { op: "nonblank", var: "ZCODE_RUNTIME_ENV" } },
   { agent: AgentId.ZCode, predicate: { op: "nonblank", var: "ZCODE_APP_VERSION" } },
   { agent: AgentId.Droid, predicate: { op: "nonblank", var: "DROID_CLI" } },
+  { agent: AgentId.Droid, predicate: { op: "nonblank", var: "FACTORY_SESSION_ID" } },
+  { agent: AgentId.Droid, predicate: { op: "nonblank", var: "DROID_PROTECTED_PID" } },
   { agent: AgentId.Droid, predicate: { op: "nonblank", var: "FACTORY_PROJECT_DIR" } },
   { agent: AgentId.Droid, predicate: { op: "nonblank", var: "DROID_PROJECT_DIR" } },
   { agent: AgentId.Droid, predicate: { op: "nonblank", var: "DROID_PLUGIN_ROOT" } },
   { agent: AgentId.Droid, predicate: { op: "nonblank", var: "DROID_PLUGIN_DATA" } },
   { agent: AgentId.MuseCode, predicate: { op: "nonblank", var: "MUSE_RELEASE_INFO" } },
+  { agent: AgentId.GrokBuild, predicate: { op: "exact", var: "GROK_AGENT", value: "1" } },
+  { agent: AgentId.GrokBuild, predicate: { op: "nonblank", var: "GROK_SESSION_ID" } },
+  { agent: AgentId.OhMyPi, predicate: { op: "exact", var: "OMPCODE", value: "1" } },
+  { agent: AgentId.OhMyPi, predicate: { op: "nonblank", var: "OMP_BASH_SESSION" } },
+  { agent: AgentId.OhMyPi, predicate: { op: "nonblank", var: "PI_TOOL_CALL_ID" } },
   { agent: AgentId.Cowork, predicate: { op: "nonempty", var: "CLAUDE_CODE_IS_COWORK" } },
   { agent: AgentId.ClaudeCode, predicate: { op: "exact", var: "CLAUDE_CODE_CHILD_SESSION", value: "1" } },
   { agent: AgentId.ClaudeCode, predicate: { op: "nonempty", var: "CLAUDECODE" } },
@@ -1060,14 +1103,13 @@ export const RULES: readonly DetectionRule[] = [
   { agent: AgentId.RooCode, predicate: { op: "nonblank", var: "ROO_CLI_RUNTIME" } },
   { agent: AgentId.Crush, predicate: { op: "nonempty", var: "CRUSH" } },
   { agent: AgentId.IflowCli, predicate: { op: "nonempty", var: "IFLOW_CLI" } },
-  { agent: AgentId.GrokBuild, predicate: { op: "nonblank", var: "GROK_SESSION_ID" } },
   { agent: AgentId.Warp, predicate: { op: "nonempty", var: "OZ_RUN_ID" } },
   { agent: AgentId.MiniMaxCode, predicate: { op: "nonblank", var: "MAVIS_SESSION_TRANSFER_CLIENT" } },
-  { agent: AgentId.OhMyPi, predicate: { op: "nonblank", var: "OMP_BASH_SESSION" } },
-  { agent: AgentId.OhMyPi, predicate: { op: "nonblank", var: "PI_TOOL_CALL_ID" } },
+  { agent: AgentId.MiniMaxCode, predicate: { op: "nonblank", var: "__MAVIS_MCODE_TOOLS_BROKER_ENDPOINT" } },
   { agent: AgentId.Pi, predicate: { op: "nonempty", var: "PI_CODING_AGENT" } },
   { agent: AgentId.Pi, predicate: { op: "nonblank", var: "PI_SESSION_ID" } },
   { agent: AgentId.Kiro, predicate: { op: "nonempty", var: "KIRO_AGENT_PATH" } },
+  { agent: AgentId.Kiro, predicate: { op: "nonblank", var: "KIRO_SESSION_ID" } },
   {
     agent: AgentId.Kiro,
     predicate: {
@@ -1114,6 +1156,8 @@ export const RULES: readonly DetectionRule[] = [
   { agent: AgentId.Fx, predicate: { op: "nonblank", var: "FX_AGENT" } },
   { agent: AgentId.Fx, predicate: { op: "nonblank", var: "FX_PARENT_SESSION_ID" } },
   { agent: AgentId.Fx, predicate: { op: "nonblank", var: "FX_BIN" } },
+  { agent: AgentId.DeepAgents, predicate: { op: "exact", var: "DEEPAGENTS_CODE", value: "1" } },
+  { agent: AgentId.Freehand, predicate: { op: "nonblank", var: "FREEHAND_SESSION" } },
   { agent: AgentId.Aider, predicate: { op: "exact", var: "OR_APP_NAME", value: "Aider" } },
   { agent: AgentId.CodeWhale, predicate: { op: "nonblank", var: "CODEWHALE_AGENT_PROJECT" } },
   { agent: AgentId.CodeWhale, predicate: { op: "nonblank", var: "CODEWHALE_AGENT_POSTURE" } },
@@ -1280,11 +1324,18 @@ export const DETECTION_ENV_VARS: readonly string[] = [
   "ZCODE_RUNTIME_ENV",
   "ZCODE_APP_VERSION",
   "DROID_CLI",
+  "FACTORY_SESSION_ID",
+  "DROID_PROTECTED_PID",
   "FACTORY_PROJECT_DIR",
   "DROID_PROJECT_DIR",
   "DROID_PLUGIN_ROOT",
   "DROID_PLUGIN_DATA",
   "MUSE_RELEASE_INFO",
+  "GROK_AGENT",
+  "GROK_SESSION_ID",
+  "OMPCODE",
+  "OMP_BASH_SESSION",
+  "PI_TOOL_CALL_ID",
   "CLAUDE_CODE_CHILD_SESSION",
   "CLAUDECODE",
   "CLAUDE_CODE_ENTRYPOINT",
@@ -1312,14 +1363,13 @@ export const DETECTION_ENV_VARS: readonly string[] = [
   "ROO_CLI_RUNTIME",
   "CRUSH",
   "IFLOW_CLI",
-  "GROK_SESSION_ID",
   "OZ_RUN_ID",
   "MAVIS_SESSION_TRANSFER_CLIENT",
-  "OMP_BASH_SESSION",
-  "PI_TOOL_CALL_ID",
+  "__MAVIS_MCODE_TOOLS_BROKER_ENDPOINT",
   "PI_CODING_AGENT",
   "PI_SESSION_ID",
   "KIRO_AGENT_PATH",
+  "KIRO_SESSION_ID",
   "AGENT_CONTEXT_OUT",
   "AGENT_DISPLAY_OUT",
   "FIREBENDER_TERMINAL",
@@ -1358,6 +1408,8 @@ export const DETECTION_ENV_VARS: readonly string[] = [
   "FX_AGENT",
   "FX_PARENT_SESSION_ID",
   "FX_BIN",
+  "DEEPAGENTS_CODE",
+  "FREEHAND_SESSION",
   "OR_APP_NAME",
   "CODEWHALE_AGENT_PROJECT",
   "CODEWHALE_AGENT_POSTURE",
@@ -1397,7 +1449,6 @@ export const DETECTION_ENV_VARS: readonly string[] = [
   "QWEN_CODE_SESSION_ID",
   "CLAUDE_SESSION_ID",
   "DSH_SESSION_ID",
-  "KIRO_SESSION_ID",
   "QODER_SESSION_ID",
   "QODERCN_SESSION_ID",
   "JARVIS_SESSION_ID",

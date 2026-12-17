@@ -14,7 +14,7 @@ namespace IsAiAgent.Tests
 
         public static int Main()
         {
-            Run("AgentIds_All_Contains79KnownAgents", TestAgentIdsAll);
+            Run("AgentIds_All_Contains81KnownAgents", TestAgentIdsAll);
             Run("AgentIds_Parse_And_TryParse", TestAgentIdsParse);
             Run("AgentIds_FromGenericEnv_ThreeStages", TestFromGenericEnv);
             Run("Signal_Equality_And_Formatting", TestSignalEquality);
@@ -87,7 +87,7 @@ namespace IsAiAgent.Tests
 
         private static void TestAgentIdsAll()
         {
-            AssertEqual(79, AgentIds.All.Count, "AgentIds.All.Count");
+            AssertEqual(81, AgentIds.All.Count, "AgentIds.All.Count");
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (AgentId id in AgentIds.All)
             {
