@@ -10,8 +10,8 @@ python3 tests/harnesses/run.py --harness cline --discover
 python3 tests/harnesses/run.py --harness pi --discover
 ```
 
-`--discover` works with every adapter and only in mock mode. CI runs it for all
-sixteen CLIs on PRs and manual runs. It adds `discovery.json` and a configured
+`--discover` works with every adapter and only in mock mode. CI runs it for every
+manifested CLI on PRs and manual runs. It adds `discovery.json` and a configured
 control to the normal evidence directory; Cline also has a non-agent control.
 Collection succeeds when execution is verified, regardless of the library’s
 current detection result. No detector rules change in this PR.
@@ -102,7 +102,8 @@ imports a candidate into the detector.
 The [generated inventory](inventory/observed.json) records harnesses, their
 variable names and exact values. A readable reference sheet is generated in CI
 artifacts. Weekly reports
-compare it with new observations and propose inventory-only PRs. Detection results,
+compare it with new observations and propose combined inventory + verified pin
+update PRs. Detection results,
 controls and changes from the launch baseline remain in the test reports. Generic
 `AGENT` / `AI_AGENT` identities are observed even when another signal wins, so
 adoption alongside an older marker is visible. Signal changes with preserved

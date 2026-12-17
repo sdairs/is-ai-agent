@@ -223,6 +223,41 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(gateway.Handler.evidence["calls"], [])
         self.assertEqual(gateway.Handler.evidence["final_responses"], 1)
 
+    def test_new_shell_names_args_usage_chunk_and_roo_completion(self):
+        command = "/usr/local/bin/agent-probe /artifacts/agent.json " + "d" * 32
+        for tool in ["execute", "Execute", "run_terminal_command"]:
+            self.assertTrue(gateway.Handler.is_shell(tool))
+        fx_args = gateway.Handler.arguments(
+            {"parameters": {"properties": {"action": {"enum": ["run", "stop"]}, "command": {"type": "string"}}}},
+            command,
+        )
+        self.assertEqual(fx_args, {"command": command, "action": "run"})
+        oh_args = gateway.Handler.arguments(
+            {"parameters": {"properties": {"command": {"type": "string"}, "security_risk": {"type": "string"}}}},
+            command,
+        )
+        self.assertEqual(oh_args, {"command": command, "security_risk": "LOW"})
+        handler = self.handler({
+            "stream": True,
+            "stream_options": {"include_usage": True},
+            "messages": [{"role": "tool", "tool_call_id": "callprobe", "content": "ok"}],
+        })
+        handler.do_POST()
+        chunks = [json.loads(line[6:]) for line in handler.wfile.getvalue().decode().split("\n") if line.startswith("data: {")]
+        self.assertTrue(any(c.get("choices") == [] and "usage" in c for c in chunks))
+        # Roo Code attempt_completion in Anthropic Messages protocol
+        anth = self.handler({
+            "stream": False,
+            "messages": [{"role": "user", "content": [{"type": "tool_result", "tool_use_id": "callprobe", "content": "ok"}]}],
+            "tools": [{"name": "attempt_completion", "input_schema": {"properties": {"result": {"type": "string"}}}}],
+        })
+        anth.path = "/v1/messages"
+        anth.do_POST()
+        msg = json.loads(anth.wfile.getvalue())
+        self.assertEqual(msg["stop_reason"], "tool_use")
+        self.assertEqual(msg["content"][0]["name"], "attempt_completion")
+        self.assertEqual(msg["content"][0]["input"], {"result": "Probe command completed."})
+
 
 class ProviderEvidenceTests(unittest.TestCase):
     def test_only_correlated_successful_shell_output_passes(self):

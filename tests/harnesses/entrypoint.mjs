@@ -1,5 +1,5 @@
 // Configure the unmodified CLI. Never inject any detection/session marker.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
 const [harness, prompt, discoveryNonce] = process.argv.slice(2);
@@ -207,6 +207,234 @@ max_context_size = 32768
     KIMI_CODE_NO_AUTO_UPDATE: "1" });
   command = "kimi";
   args = ["--prompt", prompt, "--output-format", "stream-json"];
+} else if (harness === "freehand") {
+  Object.assign(env, { OPENAI_API_KEY: "not-a-secret" });
+  command = "freehand";
+  args = ["--provider", "openai-chat", "--api-base", "http://gateway:8080/v1",
+    "--api-key-env", "OPENAI_API_KEY", "--model", "probe-model", "--json", "-p", prompt];
+} else if (harness === "pax") {
+  mkdirSync("/tmp/config/pydantic-ai-pax", { recursive: true });
+  execFileSync("/opt/pax-venv/bin/python", ["-c", [
+    "import sqlite3",
+    "con = sqlite3.connect('/tmp/config/pydantic-ai-pax/config.db')",
+    "con.execute('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value_json TEXT NOT NULL)')",
+    "con.execute(\"INSERT OR REPLACE INTO settings VALUES ('run.permissions', '\\\"full\\\"')\")",
+    "con.execute(\"INSERT OR REPLACE INTO settings VALUES ('run.code_mode', 'false')\")",
+    "con.execute('PRAGMA user_version = 1')",
+    "con.commit()",
+    "con.close()",
+  ].join("; ")], { env, stdio: "pipe" });
+  Object.assign(env, { OPENAI_API_KEY: "not-a-secret", OPENAI_BASE_URL: "http://gateway:8080/v1",
+    PYTHON_DOTENV_DISABLED: "1" });
+  command = "pax";
+  args = ["--minimal", "-m", "openai-chat:probe-model", "--output-format", "json", "-p", prompt];
+} else if (harness === "deepagents") {
+  Object.assign(env, { OPENAI_API_KEY: "not-a-secret", OPENAI_BASE_URL: "http://gateway:8080/v1",
+    DEEPAGENTS_CODE_AUTO_UPDATE: "false", LANGSMITH_TRACING: "false" });
+  command = "deepagents-code";
+  args = ["-n", prompt, "-M", "openai:probe-model", "-S", "all", "--no-mcp", "--no-tracing",
+    "--no-interpreter", "--max-turns", "4", "--max-retries", "0", "-q"];
+} else if (harness === "fx") {
+  mkdirSync("/tmp/.fx", { recursive: true });
+  write("/tmp/.fx/settings.json", {
+    provider: "harness-test",
+    providers: { "harness-test": {
+      protocol: "openai-chat-completions",
+      base_url: "http://127.0.0.1:8080/v1",
+      auth: { type: "none" },
+    } },
+    models: { "harness-test": "probe-model" },
+    auto_upgrade: false,
+    session_titles: false,
+  });
+  Object.assign(env, { FX_DISABLE_KEYCHAIN: "1" });
+  command = "fx";
+  args = ["ask", "--full-access", "--provider", "harness-test", "--model", "probe-model", "--json", prompt];
+} else if (harness === "mistral-vibe") {
+  mkdirSync("/tmp/.vibe", { recursive: true });
+  writeFileSync("/tmp/.vibe/config.toml", `
+active_model = "probe-model"
+enable_update_checks = false
+enable_telemetry = false
+[[providers]]
+name = "harness-test"
+api_base = "http://gateway:8080/v1"
+api_key_env_var = "OPENAI_API_KEY"
+api_style = "openai"
+backend = "generic"
+[models.probe-model]
+name = "probe-model"
+provider = "harness-test"
+alias = "probe-model"
+`);
+  Object.assign(env, { OPENAI_API_KEY: "not-a-secret",
+    PYTHON_KEYRING_BACKEND: "keyring.backends.null.Keyring", VIBE_TEST_DISABLE_KEYRING: "1" });
+  command = "vibe";
+  args = ["--trust", "--auto-approve", "--output", "json", "--max-turns", "4", "-p", prompt];
+} else if (harness === "oh-my-pi") {
+  mkdirSync("/tmp/.omp/agent", { recursive: true });
+  write("/tmp/.omp/agent/models.json", { providers: { "harness-test": {
+    baseUrl: "http://gateway:8080/v1", api: "openai-completions", apiKey: "not-a-secret",
+    models: [{ id: "probe-model", reasoning: false, input: ["text"], contextWindow: 32768, maxTokens: 2048 }],
+  } } });
+  Object.assign(env, { PI_CODING_AGENT_DIR: "/tmp/.omp/agent" });
+  command = "omp";
+  args = ["--mode", "json", "--provider", "harness-test", "--model", "probe-model", "--thinking", "off",
+    "--offline", "--no-extensions", "--no-skills", "--no-rules", "--no-context-files", "--no-lsp",
+    "--auto-approve", "--tools", "bash", "-p", prompt];
+} else if (harness === "letta-code") {
+  Object.assign(env, { LLAMA_CPP_BASE_URL: "http://gateway:8080/v1",
+    LLAMA_CPP_API_KEY: "not-a-secret", LETTA_CODE_TELEM: "0" });
+  command = "letta";
+  args = ["--backend", "local", "--model", "llama-cpp/probe-model", "--ephemeral",
+    "--no-skills", "--no-system-info-reminder", "--yolo", "--output-format", "stream-json", "-p", prompt];
+} else if (harness === "autohand") {
+  mkdirSync("/tmp/.autohand", { recursive: true });
+  write("/tmp/.autohand/config.json", {
+    provider: "openai",
+    openai: { apiKey: "not-a-secret", baseUrl: "http://gateway:8080/v1", model: "probe-model" },
+    telemetry: { enabled: false },
+    permissions: { mode: "unrestricted" },
+  });
+  Object.assign(env, { AUTOHAND_API_KEY: "not-a-secret", AUTOHAND_SKIP_UPDATE_CHECK: "1" });
+  command = "autohand";
+  args = ["--bare", "--no-daemon", "--offline", "--unrestricted", "--yes", "--no-browser",
+    "--allowed-tools", "run_command", "--config", "/tmp/.autohand/config.json",
+    "--path", "/work", "--output-format", "stream-json", "-p", prompt];
+} else if (harness === "mimo-code") {
+  mkdirSync("/tmp/config/mimocode", { recursive: true });
+  write("/tmp/config/mimocode/mimocode.json", {
+    provider: { "harness-test": { npm: "@ai-sdk/openai-compatible", name: "Local test provider",
+      options: { baseURL: "http://gateway:8080/v1", apiKey: "not-a-secret" },
+      models: { "probe-model": { name: "Probe model", limit: { context: 32768, output: 2048 } } },
+    } },
+    model: "harness-test/probe-model", small_model: "harness-test/probe-model",
+    share: "disabled", autoupdate: false, permission: { "*": "deny", bash: "allow", shell: "allow", external_directory: "allow" },
+  });
+  Object.assign(env, { MIMOCODE_DISABLE_AUTOUPDATE: "1", MIMOCODE_DISABLE_MODELS_FETCH: "1",
+    OPENCODE_DISABLE_AUTOUPDATE: "1", OPENCODE_DISABLE_MODELS_FETCH: "1" });
+  command = "mimo";
+  args = ["run", "--format", "json", "--model", "harness-test/probe-model", "--dangerously-skip-permissions", prompt];
+} else if (harness === "codewhale") {
+  mkdirSync("/tmp/.codewhale", { recursive: true });
+  writeFileSync("/tmp/.codewhale/config.toml", `
+provider = "openai"
+default_model = "probe-model"
+telemetry = false
+[providers.openai]
+base_url = "http://127.0.0.1:8080/v1"
+api_key = "not-a-secret"
+`);
+  Object.assign(env, { OPENAI_API_KEY: "not-a-secret", DO_NOT_TRACK: "1" });
+  command = "codewhale";
+  args = ["--config", "/tmp/.codewhale/config.toml", "--skip-onboarding", "--fresh", "--no-project-config",
+    "--provider", "openai", "--model", "probe-model", "exec", "--auto", "--output-format", "stream-json",
+    "--max-turns", "4", prompt];
+} else if (harness === "openhands") {
+  Object.assign(env, { OPENHANDS_SUPPRESS_BANNER: "1", LLM_API_KEY: "not-a-secret",
+    LLM_BASE_URL: "http://gateway:8080/v1", LLM_MODEL: "openai/probe-model" });
+  command = "openhands";
+  args = ["--headless", "--json", "--always-approve", "--override-with-envs", "-t", prompt];
+} else if (harness === "vecli") {
+  mkdirSync("/tmp/.ve", { recursive: true });
+  write("/tmp/.ve/settings.json", {
+    selectedAuthType: "openai",
+    security: { auth: { selectedType: "openai" } },
+    telemetry: { enabled: false },
+  });
+  Object.assign(env, { OPENAI_API_KEY: "not-a-secret", OPENAI_BASE_URL: "http://gateway:8080/v1",
+    OPENAI_MODEL: "probe-model" });
+  command = "vecli";
+  args = ["--baseUrl", "http://gateway:8080/v1", "--apiKey", "not-a-secret", "--modelName", "probe-model",
+    "--yolo", "-p", prompt];
+} else if (harness === "iflow-cli") {
+  mkdirSync("/tmp/.iflow", { recursive: true });
+  write("/tmp/.iflow/settings.json", {
+    selectedAuthType: "openai-compatible",
+    apiKey: "not-a-secret",
+    baseUrl: "http://gateway:8080/v1",
+    modelName: "probe-model",
+    telemetry: { enabled: false },
+  });
+  Object.assign(env, { IFLOW_API_KEY: "not-a-secret", IFLOW_BASE_URL: "http://gateway:8080/v1",
+    IFLOW_MODEL_NAME: "probe-model" });
+  command = "iflow";
+  args = ["--yolo", "--model", "probe-model", "--max-turns", "4", "-p", prompt];
+} else if (harness === "codebuddy") {
+  mkdirSync("/tmp/.codebuddy", { recursive: true });
+  write("/tmp/.codebuddy/models.json", {
+    availableModels: ["probe-model"],
+    models: [{
+      id: "probe-model", name: "Probe Model", vendor: "openai",
+      url: "http://gateway:8080/v1/chat/completions", apiKey: "not-a-secret",
+      maxInputTokens: 32768, maxOutputTokens: 2048, supportsToolCall: true, supportsImages: false,
+    }],
+  });
+  Object.assign(env, { CODEBUDDY_DISABLE_BUILTIN_MODELS: "1", CODEBUDDY_CODE_ENABLE_TELEMETRY: "0" });
+  command = "codebuddy";
+  args = ["-p", "--output-format", "stream-json", "-y", "--no-session-persistence", "--model", "probe-model", prompt];
+} else if (harness === "minimax-code") {
+  Object.assign(env, { OPENAI_API_KEY: "not-a-secret", MCODE_OFFLINE: "1",
+    MCODE_DISABLE_TELEMETRY: "1", DO_NOT_TRACK: "1" });
+  execFileSync("/usr/local/bin/mcode", ["provider", "add", "--name", "harness-test",
+    "--base-url", "http://gateway:8080/v1", "--api-format", "openai-completions",
+    "--model", "probe-model", "--api-key-env", "OPENAI_API_KEY"], { env, stdio: "pipe" });
+  const cfgPath = "/tmp/.minimax/config.yaml";
+  const cfg = readFileSync(cfgPath, "utf8");
+  const updated = /^defaultModel:/m.test(cfg)
+    ? cfg.replace(/^defaultModel:.*$/m, "defaultModel: custom_provider:harness-test/probe-model")
+    : `${cfg.trimEnd()}\ndefaultModel: custom_provider:harness-test/probe-model\n`;
+  writeFileSync(cfgPath, updated);
+  command = "mcode";
+  args = ["exec", "--cwd", "/work", "--model", "custom_provider:harness-test/probe-model",
+    "--permission", "full", "--no-ptc", "--max-steps", "4", "--output-format", "stream-json", prompt];
+} else if (harness === "grok-build") {
+  mkdirSync("/tmp/.grok", { recursive: true });
+  writeFileSync("/tmp/.grok/config.toml", `
+[endpoints]
+xai_api_base_url = "http://127.0.0.1:8080"
+models_base_url = "http://127.0.0.1:8080"
+[model.probe-model]
+api_key = "not-a-secret"
+base_url = "http://127.0.0.1:8080/v1"
+wire_format = "chat_completions"
+`);
+  Object.assign(env, { XAI_API_KEY: "not-a-secret", GROK_HOME: "/tmp/.grok",
+    GROK_XAI_API_BASE_URL: "http://127.0.0.1:8080", GROK_MODELS_BASE_URL: "http://127.0.0.1:8080",
+    GROK_MEMORY: "0", OTEL_TRACES_EXPORTER: "none" });
+  command = "grok";
+  args = ["-p", prompt, "--always-approve", "--no-memory", "--no-plan", "--no-subagents",
+    "--disable-web-search", "--sandbox", "disabled", "--max-turns", "4",
+    "--output-format", "stream-json", "--model", "probe-model"];
+} else if (harness === "droid") {
+  mkdirSync("/tmp/.factory", { recursive: true });
+  write("/tmp/.factory/settings.json", {
+    telemetry: { enabled: false },
+    cloudSessionSync: false,
+    customModels: [{
+      model: "probe-model", id: "custom:probe-model", index: 0,
+      baseUrl: "http://127.0.0.1:8080/v1", apiKey: "not-a-secret",
+      displayName: "Probe Model", maxOutputTokens: 2048,
+      provider: "generic-chat-completion-api",
+    }],
+  });
+  Object.assign(env, { FACTORY_DISABLE_KEYRING: "1" });
+  command = "droid";
+  args = ["exec", "--settings", "/tmp/.factory/settings.json", "--no-telemetry", "--no-cloud-sync",
+    "--disable-builtin-skills", "--skip-permissions-unsafe", "--cwd", "/work",
+    "--model", "custom:probe-model", "--output-format", "stream-json", prompt];
+} else if (harness === "roo-code") {
+  Object.assign(env, { ANTHROPIC_API_KEY: "not-a-secret", ANTHROPIC_BASE_URL: "http://gateway:8080" });
+  command = "roo";
+  args = ["--provider", "anthropic", "--api-key", "not-a-secret", "--model", "claude-sonnet-4-5",
+    "--workspace", "/work", "--print", "--oneshot", "--ephemeral", "--exit-on-error",
+    "--output-format", "stream-json", prompt];
+} else if (harness === "frontier-agent") {
+  Object.assign(env, { OPENAI_API_KEY: "not-a-secret", OPENAI_BASE_URL: "http://gateway:8080/v1",
+    OPENAI_MODEL: "probe-model", SANDBOX_BACKEND: "container", BASH_ALLOWLIST_MODE: "off" });
+  command = "frontier-agent";
+  args = ["-p", "-y", "--no-sandbox", "--no-tui", "--no-color", "--max-turns", "4",
+    "--cwd", "/work", "--model", "probe-model", prompt];
 } else {
   throw new Error("Unknown test harness");
 }

@@ -241,7 +241,7 @@ class PublisherTests(unittest.TestCase):
         self.assertIn("pulls", [c[0] for c in writes])
         self.assertFalse(any(c[0].startswith("issues") for c in self.api.calls))
         tree = next(c[2] for c in writes if c[0] == "git/trees")
-        self.assertEqual({f["path"] for f in tree["tree"]}, publisher.PATHS)
+        self.assertEqual({f["path"] for f in tree["tree"]}, {str(inventory.DATA)})
         self.assertFalse(any("heads/main" in c[0] for c in writes))
 
     def test_detection_changes_and_failures_do_not_create_investigation_issues(self):
@@ -288,6 +288,54 @@ class PublisherTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.publish({"pi": {"stage": "agent", "reason": "unverified_execution"}})
         self.assertEqual(self.api.calls, [])
+
+    def test_verified_pin_bump_opens_scoped_pr_and_regression_holds_pin(self):
+        old_manifest = {"pi": copy.deepcopy(run.HARNESS["pi"])}
+        new_manifest = copy.deepcopy(old_manifest)
+        new_manifest["pi"]["version"] = "9.9.9"
+        self.runs["pi"]["candidate_version"] = "9.9.9"
+        res = publisher.publish(
+            self.api, self.old, self.new, {}, self.runs,
+            default_branch="main", tested_sha=SHA, run_url=RUN_URL,
+            old_manifest=old_manifest, new_manifest=new_manifest,
+        )
+        self.assertEqual(res["pin_changes"], 1)
+        self.assertIsNotNone(res["pull_request"])
+        writes = [c for c in self.api.calls if c[1] != "GET"]
+        tree = next(c[2] for c in writes if c[0] == "git/trees")
+        self.assertEqual({f["path"] for f in tree["tree"]}, {str(inventory.MANIFEST)})
+        # Regressing candidate cannot bump its pin
+        self.runs["pi"]["outcome"] = "detection_regression"
+        with self.assertRaises(ValueError):
+            publisher.publish(
+                FakeGitHub(), self.old, self.new, {}, self.runs,
+                default_branch="main", tested_sha=SHA, run_url=RUN_URL,
+                old_manifest=old_manifest, new_manifest=new_manifest,
+            )
+
+    def test_collect_pins_and_manifest_validation_enforce_security_boundaries(self):
+        base = {"pi": copy.deepcopy(run.HARNESS["pi"])}
+        with tempfile.TemporaryDirectory() as directory:
+            artifacts = Path(directory)
+            cand = report(nonce="b" * 32)
+            cand["harness_version"] = "9.9.9"
+            folder = write_pair(artifacts, cand)
+            (folder / "resolved.json").write_text(json.dumps({**base["pi"], "version": "9.9.9", "npm_integrity": "sha512-abc=="}))
+            runs = {"pi": {"pinned_version": base["pi"]["version"], "candidate_version": "9.9.9", "outcome": "unchanged"}}
+            proposed = inventory.collect_pins(base, artifacts, ["pi"], RUN_URL, runs, {})
+            self.assertEqual(proposed["pi"]["version"], "9.9.9")
+            self.assertNotIn("npm_integrity", proposed["pi"])
+            # Detection regression retains old pin
+            runs["pi"]["outcome"] = "detection_regression"
+            held = inventory.collect_pins(base, artifacts, ["pi"], RUN_URL, runs, {})
+            self.assertEqual(held["pi"]["version"], base["pi"]["version"])
+        # Tampering with immutable fields or adding harnesses is rejected
+        tampered = copy.deepcopy(base)
+        tampered["pi"]["executable"] = "evil"
+        with self.assertRaises(ValueError):
+            inventory.validate_manifest(tampered, base)
+        with self.assertRaises(ValueError):
+            inventory.validate_manifest({**base, "extra": copy.deepcopy(base["pi"])}, base)
 
 
 if __name__ == "__main__":

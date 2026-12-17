@@ -89,6 +89,44 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             releases.matrix({"test": {**spec, "compatibility_versions": [{"version": "1.2.0"}]}})
 
+    def test_pypi_grok_roo_and_frontier_resolvers(self):
+        with patch.object(releases, "json_url", return_value={"info": {"version": "0.1.6"}}) as get:
+            spec = releases.resolve("freehand", run.HARNESS["freehand"])
+        self.assertTrue(get.call_args.args[0].endswith("/pypi/freehand-ai/json"))
+        self.assertEqual(spec["version"], "0.1.6")
+
+        roo_assets = [
+            {"name": f"roo-cli-linux-{arch}.tar.gz",
+             "browser_download_url": f"https://github.com/RooCodeInc/Roo-Code/releases/download/cli-v0.1.18/roo-cli-linux-{arch}.tar.gz",
+             "digest": "sha256:" + "c" * 64}
+            for arch in ("arm64", "x64")
+        ]
+        with patch.object(releases, "json_url", return_value=[
+            {"tag_name": "v3.99.0", "draft": False, "prerelease": False, "assets": []},
+            {"tag_name": "cli-v0.1.18", "draft": False, "prerelease": True, "assets": roo_assets},
+        ]):
+            roo = releases.resolve("roo-code", run.HARNESS["roo-code"])
+        self.assertEqual(roo["version"], "0.1.18")
+        self.assertEqual(roo["assets"]["x64"]["sha256"], "c" * 64)
+
+        sha = "d" * 40
+        with patch.object(releases, "json_url", side_effect=[{"default_branch": "main"}, {"sha": sha}]), \
+             patch.object(releases, "read_url", side_effect=[b'[project]\nversion = "0.2.0"\n', b"frontier-src"]):
+            frontier = releases.resolve("frontier-agent", run.HARNESS["frontier-agent"])
+        self.assertEqual(frontier["version"], "0.2.0")
+        self.assertTrue(frontier["source"]["url"].endswith(sha))
+        self.assertEqual(frontier["source"]["sha256"], hashlib.sha256(b"frontier-src").hexdigest())
+
+        with patch.object(releases, "read_url", side_effect=[b"1.0.113\n", b"arm64-bin", b"x64-bin"]):
+            grok = releases.resolve("grok-build", run.HARNESS["grok-build"])
+        self.assertEqual(grok["version"], "1.0.113")
+        self.assertEqual(grok["assets"]["arm64"]["sha256"], hashlib.sha256(b"arm64-bin").hexdigest())
+        self.assertEqual(grok["assets"]["x64"]["sha256"], hashlib.sha256(b"x64-bin").hexdigest())
+
+        cleaned = releases.manifest_entry({**run.HARNESS["pi"], "npm_integrity": "sha512-x==", "release_tag": "v1"})
+        self.assertNotIn("npm_integrity", cleaned)
+        self.assertNotIn("release_tag", cleaned)
+
 
 class WatchTests(unittest.TestCase):
     def report(self, agent=None):

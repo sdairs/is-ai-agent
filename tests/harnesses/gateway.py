@@ -127,12 +127,20 @@ class Handler(BaseHTTPRequestHandler):
             chunk = {"id": "smoke", "object": "chat.completion.chunk", "created": 0, "model": "probe-model",
                      "choices": [{"index": 0, "delta": payload, "finish_reason": finish}]}
             self.wfile.write(("data: " + json.dumps(chunk) + "\n\n").encode())
+        if isinstance(body.get("stream_options"), dict) and body["stream_options"].get("include_usage"):
+            usage_chunk = {"id": "smoke", "object": "chat.completion.chunk", "created": 0, "model": "probe-model",
+                           "choices": [], "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}}
+            self.wfile.write(("data: " + json.dumps(usage_chunk) + "\n\n").encode())
         self.wfile.write(b"data: [DONE]\n\n")
         self.wfile.flush()
 
     @staticmethod
     def is_shell(name):
-        return name in ("bash", "Bash", "run_shell_command", "execute_command", "exec_command", "shell", "shell_command", "run_command", "run_commands", "developer__shell", "exec", "terminal", "unified_exec")
+        return name in (
+            "bash", "Bash", "run_shell_command", "execute_command", "exec_command",
+            "shell", "shell_command", "run_command", "run_commands", "developer__shell",
+            "exec", "terminal", "unified_exec", "execute", "Execute", "run_terminal_command",
+        )
 
     @staticmethod
     def arguments(tool, command):
@@ -142,6 +150,10 @@ class Handler(BaseHTTPRequestHandler):
         if "commands" in props:
             return {"commands": [command]}
         args = {key: ["/bin/bash", "-lc", command] if props.get(key, {}).get("type") == "array" else command}
+        if "action" in props and "run" in props.get("action", {}).get("enum", []):
+            args["action"] = "run"
+        if "security_risk" in props:
+            args["security_risk"] = "LOW"
         if "description" in props:
             args["description"] = "Run detector probe"
         if "requires_approval" in props:
@@ -185,7 +197,14 @@ class Handler(BaseHTTPRequestHandler):
         selected = None if completed else self.select(body.get("tools", []), body.get("messages", []))
         if completed:
             self.evidence["final_responses"] += 1
-        block = {"type": "tool_use", "id": "callprobe", "name": selected[0], "input": selected[1]} if selected else {"type": "text", "text": "Probe command completed."}
+            # Roo Code's headless loop requires attempt_completion rather than plain text.
+            attempt_completion = next(
+                (t for t in body.get("tools", []) if t.get("name") == "attempt_completion"),
+                None,
+            )
+            if attempt_completion and "result" in attempt_completion.get("input_schema", {}).get("properties", {}):
+                selected = ("attempt_completion", {"result": "Probe command completed."})
+        block = {"type": "tool_use", "id": "finishprobe" if completed and selected else "callprobe", "name": selected[0], "input": selected[1]} if selected else {"type": "text", "text": "Probe command completed."}
         reason = "tool_use" if selected else "end_turn"
         message = {"id": "msg_probe", "type": "message", "role": "assistant", "model": body.get("model"),
                    "content": [block], "stop_reason": reason, "stop_sequence": None, "usage": {"input_tokens": 1, "output_tokens": 1}}
