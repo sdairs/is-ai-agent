@@ -4,7 +4,7 @@ build-backend = "flit_core.buildapi"
 
 [project]
 name = "is-ai-agent"
-version = "0.9.0"
+version = "0.10.0"
 description = "Detect whether the current process is being invoked by an AI coding agent, and identify which one."
 readme = "README.md"
 requires-python = ">=3.9"

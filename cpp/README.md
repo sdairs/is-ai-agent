@@ -11,7 +11,7 @@ include(FetchContent)
 FetchContent_Declare(
     is_ai_agent
     GIT_REPOSITORY https://github.com/sdairs/is-ai-agent.git
-    GIT_TAG        v0.9.0
+    GIT_TAG        v0.10.0
 )
 FetchContent_MakeAvailable(is_ai_agent)
 
