@@ -96,7 +96,7 @@ Predicate semantics:
 | Manus (`manus`) | Nonblank `MANUS_ADDON_RUNTIME_SPEC_PATH`, `MANUS_ADDON_RUNTIME_SPECS_REVISION` | HF `/api/agent-harnesses`, `ai-shifu/detect-agent`. |
 | Doubao Work (`doubao-work`) | Nonblank `DOUBAO_OFFICE_AGENT_NAME` | HF `/api/agent-harnesses`, `ai-shifu/detect-agent`. |
 | Cursor (`cursor`, legacy pre-v3.7 fallback) | Nonempty `CURSOR_TRACE_ID` *and* exact `PAGER=head -n 10000 \| cat` | Older Cursor builds set `CURSOR_TRACE_ID` in every integrated terminal; the `PAGER` override distinguishes agent mode from a human terminal. Checked after explicit modern CLIs. |
-| Devin (`devin`, outer sandbox) | Nonblank `DEVIN_DIR`, `DEVIN_DISABLE_HISTEXPAND` | Outer sandbox fallback after CLIs (also checked via `/opt/.devin` in stage 3). |
+| Devin (`devin`, outer sandbox) | Nonblank `DEVIN_DIR`, `DEVIN_DISABLE_HISTEXPAND` | Outer sandbox fallback after CLIs (also checked via `/opt/.devin` in stage 3). Devin CLI [v3000.11.1+](https://docs.devin.ai/cli/changelog/stable) also exports `AI_AGENT=devin_<version>_agent` in agent shell commands (matched in stage 1 unless another agent already set `AI_AGENT`). |
 | Instinct (`instinct`, outer sandbox) | Nonblank `INSTINCT_OUTER_TOOL_USE_ID`, `INSTINCT_OUTER_TOOL_USE_STARTED_AT`, `INSTINCT_OUTER_TOOL_USE_TIMEOUT_SECONDS` | Outer sandbox fallback after CLIs. HF `/api/agent-harnesses`, `ai-shifu/detect-agent`. |
 | Today (`today`, outer sandbox) | Nonblank `TODAY_ENV` | Outer sandbox fallback after CLIs. `ai-shifu/detect-agent`. |
 | Tasks in Gemini (`gemini-tasks`, outer sandbox) | Nonblank `GEMINI_WORKSPACE_DIR` | Outer sandbox fallback after CLIs. `ai-shifu/detect-agent`. |
