@@ -41,9 +41,9 @@ Or add to `Cargo.toml` (optional `serde` feature adds `Serialize`/`Deserialize` 
 
 ```toml
 [dependencies]
-is-ai-agent = "0.9"
-# is-ai-agent = { version = "0.9", features = ["serde"] }
-# is-ai-agent = { version = "0.9", default-features = false }
+is-ai-agent = "0.10"
+# is-ai-agent = { version = "0.10", features = ["serde"] }
+# is-ai-agent = { version = "0.10", default-features = false }
 ```
 
 ```rust

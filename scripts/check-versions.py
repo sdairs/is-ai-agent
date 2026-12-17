@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify that VERSION matches every language manifest in the monorepo."""
+"""Verify that VERSION matches every language manifest and versioned README snippet."""
 
 from __future__ import annotations
 
@@ -11,8 +11,23 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SEMVER_RE = re.compile(
-    r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$"
+SEMVER_PART = (
+    r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
+)
+CARGO_VER_PART = (
+    r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)?"
+)
+SEMVER_RE = re.compile(rf"^{SEMVER_PART}$")
+CARGO_README_RE = re.compile(
+    rf'^((?:#\s*)?is-ai-agent\s*=\s*(?:\{{\s*version\s*=\s*)?")({CARGO_VER_PART})(")',
+    re.MULTILINE,
+)
+MAVEN_COORD_RE = re.compile(rf"(io\.github\.sdairs:is-ai-agent:)({SEMVER_PART})")
+MAVEN_XML_RE = re.compile(
+    r"(<artifactId>is-ai-agent</artifactId>\s*<version>)([^<]+)(</version>)"
+)
+CMAKE_FETCHCONTENT_RE = re.compile(
+    rf"(GIT_REPOSITORY\s+https://github\.com/sdairs/is-ai-agent\.git\s*\n\s*GIT_TAG\s+v)({SEMVER_PART})"
 )
 
 
@@ -26,6 +41,16 @@ def validate_semver(version: str) -> str:
 def cmake_numeric_version(version: str) -> str:
     """CMake project(... VERSION ...) only supports numeric MAJOR.MINOR.PATCH."""
     return version.split("-", 1)[0]
+
+
+def cargo_readme_version(version: str) -> str:
+    """Cargo README dependency requirement (MAJOR.MINOR for stable releases, full version for prereleases)."""
+    if "-" in version:
+        return version
+    major, minor, _patch = version.split(".", 2)
+    if major == "0" and minor == "0":
+        return version
+    return f"{major}.{minor}"
 
 
 def read_toml_section_version(path: Path, section: str) -> str:
@@ -110,6 +135,24 @@ def read_cmake_version(path: Path) -> str:
     return m.group(1)
 
 
+def read_regex_versions(
+    path: Path,
+    pattern: re.Pattern[str],
+    group: int,
+    label_prefix: str,
+) -> list[tuple[str, str]]:
+    text = path.read_text(encoding="utf-8")
+    matches = [m.group(group).strip() for m in pattern.finditer(text)]
+    if not matches:
+        raise ValueError(f"Could not find {label_prefix} version in {path.relative_to(ROOT)}")
+    if len(matches) == 1:
+        return [(f"{path.relative_to(ROOT)} ({label_prefix})", matches[0])]
+    return [
+        (f"{path.relative_to(ROOT)} ({label_prefix} #{idx})", value)
+        for idx, value in enumerate(matches, start=1)
+    ]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -122,6 +165,7 @@ def main(argv: list[str] | None = None) -> int:
     version_file = ROOT / "VERSION"
     expected = validate_semver(version_file.read_text(encoding="utf-8"))
     expected_cmake = cmake_numeric_version(expected)
+    expected_cargo = cargo_readme_version(expected)
 
     checks: list[tuple[str, str, str]] = []
     checks.append(("VERSION", expected, expected))
@@ -151,6 +195,25 @@ def main(argv: list[str] | None = None) -> int:
     )
     checks.append(("CMakeLists.txt", read_cmake_version(ROOT / "CMakeLists.txt"), expected_cmake))
     checks.append(("cpp/CMakeLists.txt", read_cmake_version(ROOT / "cpp" / "CMakeLists.txt"), expected_cmake))
+
+    for label, found in read_regex_versions(ROOT / "README.md", CARGO_README_RE, 2, "Cargo.toml"):
+        checks.append((label, found, expected_cargo))
+    for label, found in read_regex_versions(ROOT / "README.md", MAVEN_COORD_RE, 2, "Java table"):
+        checks.append((label, found, expected))
+    for label, found in read_regex_versions(ROOT / "README.md", MAVEN_XML_RE, 2, "Java Maven"):
+        checks.append((label, found, expected))
+    for label, found in read_regex_versions(
+        ROOT / "README.md", CMAKE_FETCHCONTENT_RE, 2, "C++ FetchContent"
+    ):
+        checks.append((label, found, expected))
+    for label, found in read_regex_versions(ROOT / "java" / "README.md", MAVEN_XML_RE, 2, "Maven"):
+        checks.append((label, found, expected))
+    for label, found in read_regex_versions(ROOT / "java" / "README.md", MAVEN_COORD_RE, 2, "Gradle"):
+        checks.append((label, found, expected))
+    for label, found in read_regex_versions(
+        ROOT / "cpp" / "README.md", CMAKE_FETCHCONTENT_RE, 2, "CMake FetchContent"
+    ):
+        checks.append((label, found, expected))
 
     mismatches = 0
     for label, actual, target in checks:
