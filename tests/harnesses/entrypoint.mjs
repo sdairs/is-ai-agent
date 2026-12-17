@@ -162,6 +162,8 @@ models = ["probe-model"]
   command = "cline";
   execFileSync(`/usr/local/bin/${command}`, ["auth", "--provider", "openai", "--apikey", "not-a-secret",
     "--modelid", "probe-model", "--baseurl", "http://gateway:8080/v1"], { env, stdio: "pipe" });
+  mkdirSync("/tmp/.cline/data/settings", { recursive: true });
+  write("/tmp/.cline/data/settings/trusted-workspaces.json", { trustedWorkspaces: ["/work"] });
   args = ["--auto-approve", "true", "--json", "--timeout", "60", prompt];
 } else if (harness === "codex") {
   mkdirSync("/tmp/.codex", { recursive: true });
@@ -277,6 +279,7 @@ alias = "probe-model"
     baseUrl: "http://gateway:8080/v1", api: "openai-completions", apiKey: "not-a-secret",
     models: [{ id: "probe-model", reasoning: false, input: ["text"], contextWindow: 32768, maxTokens: 2048 }],
   } } });
+  writeFileSync("/tmp/.omp/agent/config.yml", "tools:\n  outputMaxColumns: 0\n");
   Object.assign(env, { PI_CODING_AGENT_DIR: "/tmp/.omp/agent" });
   command = "omp";
   args = ["--mode", "json", "--provider", "harness-test", "--model", "probe-model", "--thinking", "off",
@@ -341,6 +344,7 @@ api_key = "not-a-secret"
     selectedAuthType: "openai",
     security: { auth: { selectedType: "openai" } },
     telemetry: { enabled: false },
+    tools: { shell: { enableInteractiveShell: false } },
   });
   Object.assign(env, { OPENAI_API_KEY: "not-a-secret", OPENAI_BASE_URL: "http://gateway:8080/v1",
     OPENAI_MODEL: "probe-model" });
@@ -415,7 +419,7 @@ wire_format = "chat_completions"
       model: "probe-model", id: "custom:probe-model", index: 0,
       baseUrl: "http://127.0.0.1:8080/v1", apiKey: "not-a-secret",
       displayName: "Probe Model", maxOutputTokens: 2048,
-      provider: "generic-chat-completion-api",
+      provider: "openai",
     }],
   });
   Object.assign(env, { FACTORY_DISABLE_KEYRING: "1" });

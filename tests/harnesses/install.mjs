@@ -103,6 +103,10 @@ if (spec?.source) {
       execFileSync("tar", ["xzf", "/tmp/release.tar.gz", "--strip-components=1", "-C", "/opt/vtcode"]);
       symlinkSync("/opt/vtcode/vtcode", "/usr/local/bin/vtcode");
     } else if (harness === "roo-code") {
+      // Roo's ExecaTerminalProcess uses ps-tree, which spawns `ps` (not in bookworm-slim).
+      execFileSync("apt-get", ["update"], { stdio: "inherit" });
+      execFileSync("apt-get", ["install", "-y", "--no-install-recommends", "procps"], { stdio: "inherit" });
+      rmSync("/var/lib/apt/lists", { recursive: true, force: true });
       mkdirSync("/opt/roo-code", { recursive: true });
       execFileSync("tar", ["xzf", "/tmp/release.tar.gz", "--strip-components=1", "-C", "/opt/roo-code"]);
       // Upstream Roo CLI tarballs omit runtime npm dependencies while bundling

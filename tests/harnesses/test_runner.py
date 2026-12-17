@@ -282,6 +282,31 @@ class ProviderEvidenceTests(unittest.TestCase):
         self.assertTrue(run.output_matches(content, probe))
         self.assertFalse(run.output_matches(content, {**probe, "nonce": "stale"}))
 
+    def test_wrapped_json_and_broker_redacted_discovery_match_strictly(self):
+        probe = {"schema": 4, "agent": "grok-build", "nonce": "a" * 32}
+        raw = json.dumps(probe)
+        wrapped = "exit: 0\n" + raw[:20] + "\n" + raw[20:]
+        self.assertTrue(run.output_matches(wrapped, probe))
+        self.assertFalse(run.output_matches(wrapped, {**probe, "nonce": "b" * 32}))
+
+        discovery = {
+            "schema": 3, "nonce": "a" * 32, "ancestry": ["agent-probe", "node"],
+            "environment": {
+                "LETTA_AGENT_ID": {"change": "added", "nonblank": True, "value": "agent-1"},
+                "LETTA_MCP_SUBPROCESS_BROKER_KEY": {"change": "added", "nonblank": True, "value": "secret-hex"},
+            },
+        }
+        redacted = json.loads(json.dumps(discovery))
+        redacted["environment"]["LETTA_MCP_SUBPROCESS_BROKER_KEY"]["value"] = "LETTA_MCP_SUBPROCESS_BROKER_KEY=<REDACTED>"
+        self.assertTrue(run.output_matches(json.dumps(redacted), discovery))
+        # Wrong var name in redaction or wrong nonce must still fail
+        bad = json.loads(json.dumps(discovery))
+        bad["environment"]["LETTA_MCP_SUBPROCESS_BROKER_KEY"]["value"] = "OTHER=<REDACTED>"
+        self.assertFalse(run.output_matches(json.dumps(bad), discovery))
+        bad_nonce = json.loads(json.dumps(redacted))
+        bad_nonce["nonce"] = "b" * 32
+        self.assertFalse(run.output_matches(json.dumps(bad_nonce), discovery))
+
     def test_collection_does_not_require_a_detector_rule(self):
         # These are legitimate observations from the unchanged library: no
         # detection, an unrecognised generic identity, or a fork's parent identity.
