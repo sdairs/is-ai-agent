@@ -43,6 +43,7 @@ jobs:
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
       run_harnesses: ${{ steps.scope.outputs.run_harnesses }}
+      probe_artifact: ${{ steps.probe.outputs.artifact_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -154,17 +155,19 @@ jobs:
           python3 -m unittest discover -s tests/harnesses -p 'test_*.py'
 
       - name: Prebuild static agent-probe binary for harness containers
+        id: probe
         if: steps.scope.outputs.run_harnesses == 'true'
         run: |
           python3 tests/harnesses/run.py \
             --build-probe target/prebuilt-probe/agent-probe \
             --probe-target x86_64-unknown-linux-musl
+          echo "artifact_name=prebuilt-probe-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
 
       - name: Upload prebuilt agent-probe binary
         if: steps.scope.outputs.run_harnesses == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: prebuilt-probe-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.probe.outputs.artifact_name }}
           path: target/prebuilt-probe/agent-probe
           if-no-files-found: error
           retention-days: 1
@@ -186,7 +189,7 @@ jobs:
       - name: Download prebuilt agent-probe binary
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: prebuilt-probe-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ needs.checks.outputs.probe_artifact }}
           path: ${{ runner.temp }}/probe
 
       - name: Run real CLI against scripted provider

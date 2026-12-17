@@ -27,8 +27,20 @@ function ensureUv() {
 }
 
 async function downloadVerified(url, sha256) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Release download failed (${response.status})`);
+  let response;
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    response = await fetch(url);
+    if (response.ok) break;
+    const retryable = response.status === 429 || response.status >= 500;
+    if (!retryable || attempt === 4) {
+      throw new Error(`Release download failed (${response.status})`);
+    }
+    const retryAfter = Number.parseInt(response.headers.get("retry-after") ?? "", 10);
+    const delaySec = Number.isFinite(retryAfter) && retryAfter > 0
+      ? Math.min(retryAfter, 30)
+      : Math.min(2 ** attempt, 16);
+    await new Promise((resolve) => setTimeout(resolve, delaySec * 1000));
+  }
   const data = Buffer.from(await response.arrayBuffer());
   if (createHash("sha256").update(data).digest("hex") !== sha256) {
     throw new Error("Release checksum mismatch");

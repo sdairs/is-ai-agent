@@ -240,6 +240,7 @@ jobs:
             is-ai-agent-${{ needs.prepare.outputs.tag }}-*.zip
             is-ai-agent-${{ needs.prepare.outputs.tag }}-*.sha256
           if-no-files-found: error
+          overwrite: true
           retention-days: 1
 
   upload-binaries:

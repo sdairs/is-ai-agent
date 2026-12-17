@@ -43,6 +43,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       matrix: ${{ steps.select.outputs.matrix }}
+      probe_artifact: ${{ steps.probe.outputs.artifact_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,15 +69,17 @@ jobs:
           targets: x86_64-unknown-linux-musl
 
       - name: Prebuild static agent-probe binary for harness containers
+        id: probe
         run: |
           python3 tests/harnesses/run.py \
             --build-probe target/prebuilt-probe/agent-probe \
             --probe-target x86_64-unknown-linux-musl
+          echo "artifact_name=prebuilt-probe-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
 
       - name: Upload prebuilt agent-probe binary
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: prebuilt-probe-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.probe.outputs.artifact_name }}
           path: target/prebuilt-probe/agent-probe
           if-no-files-found: error
           retention-days: 1
@@ -97,7 +100,7 @@ jobs:
       - name: Download prebuilt agent-probe binary
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: prebuilt-probe-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ needs.matrix.outputs.probe_artifact }}
           path: ${{ runner.temp }}/probe
 
       - name: Compare fresh pinned and candidate executions
@@ -127,6 +130,8 @@ jobs:
     name: Inventory and change report
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      inventory_artifact: ${{ steps.report.outputs.artifact_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -136,13 +141,16 @@ jobs:
           pattern: watch-*
           path: target/watch-evidence
       - name: Generate descriptive inventory and review report
+        id: report
         env:
           HARNESS: ${{ inputs.harness || 'all' }}
           RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: python3 tests/harnesses/inventory.py --artifacts target/watch-evidence --harness "$HARNESS" --run-url "$RUN_URL"
+        run: |
+          python3 tests/harnesses/inventory.py --artifacts target/watch-evidence --harness "$HARNESS" --run-url "$RUN_URL"
+          echo "artifact_name=inventory-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: inventory-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.report.outputs.artifact_name }}
           path: target/harness-inventory/
           if-no-files-found: error
           retention-days: 90
@@ -167,7 +175,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: inventory-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ needs.inventory.outputs.inventory_artifact }}
           path: target/proposed-inventory
       - name: Update inventory and verified harness pin proposal
         env:
