@@ -191,6 +191,9 @@ fn new_exact_markers_accept_only_the_documented_literal_value() {
         ("KILO", "1", AgentId::KiloCode),
         ("VTCODE", "1", AgentId::VTCode),
         ("CLAUDE_CODE_CHILD_SESSION", "1", AgentId::ClaudeCode),
+        ("GROK_AGENT", "1", AgentId::GrokBuild),
+        ("OMPCODE", "1", AgentId::OhMyPi),
+        ("DEEPAGENTS_CODE", "1", AgentId::DeepAgents),
     ] {
         let agent = captured_env(&[(var, value)]).unwrap();
         assert_eq!(agent.id, id, "{var}");
@@ -233,6 +236,15 @@ fn opaque_identity_values_require_nonblank_and_preserve_the_original() {
         ("PI_SESSION_ID", AgentId::Pi, true),
         ("CODEX_SESSION_ID", AgentId::Codex, false),
         ("JUNIE_SHIM_PATH", AgentId::Junie, false),
+        ("FACTORY_SESSION_ID", AgentId::Droid, true),
+        ("DROID_PROTECTED_PID", AgentId::Droid, false),
+        ("KIRO_SESSION_ID", AgentId::Kiro, true),
+        ("FREEHAND_SESSION", AgentId::Freehand, false),
+        (
+            "__MAVIS_MCODE_TOOLS_BROKER_ENDPOINT",
+            AgentId::MiniMaxCode,
+            false,
+        ),
     ] {
         for blank in ["", " ", "\t\r\n"] {
             assert!(captured_env(&[(var, blank)]).is_none(), "{var}={blank:?}");
@@ -1064,6 +1076,24 @@ fn new_agent_fork_and_sandbox_precedence_rules_hold() {
         .id,
         AgentId::GrokBot
     );
+    // Grok Build > Claude Code
+    assert_eq!(
+        captured_env(&[("GROK_AGENT", "1"), ("CLAUDECODE", "1")])
+            .unwrap()
+            .id,
+        AgentId::GrokBuild
+    );
+    // Oh My Pi > Claude Code and Pi
+    assert_eq!(
+        captured_env(&[
+            ("OMPCODE", "1"),
+            ("CLAUDECODE", "1"),
+            ("PI_SESSION_ID", "01a283c5-0ebb-739e-9ae1-15be35a92f1d"),
+        ])
+        .unwrap()
+        .id,
+        AgentId::OhMyPi
+    );
     // Cue > Manus
     assert_eq!(
         captured_env(&[
@@ -1162,6 +1192,7 @@ fn oss_declaration_only_harnesses_classify_via_generic_vars() {
         ("nanoclaw", AgentId::NanoClaw),
         ("picoclaw", AgentId::PicoClaw),
         ("ironclaw", AgentId::IronClaw),
+        ("pax", AgentId::Pax),
     ] {
         let agent = captured_env(&[("AI_AGENT", slug)]).unwrap();
         assert_eq!(agent.id, expected, "slug={slug}");

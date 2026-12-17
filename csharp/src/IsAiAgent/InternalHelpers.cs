@@ -160,13 +160,15 @@ namespace IsAiAgent
                 baseStr = trimmed;
             }
 
-            int underscoreIndex = baseStr.IndexOf('_');
-            if (underscoreIndex >= 0 && underscoreIndex + 1 < baseStr.Length)
+            for (int i = 0; i + 1 < baseStr.Length; i++)
             {
-                char next = baseStr[underscoreIndex + 1];
-                if (next >= '0' && next <= '9')
+                if (baseStr[i] == '_')
                 {
-                    return GeneratedRules.ClassifyAgentValue(baseStr.Substring(0, underscoreIndex));
+                    char next = baseStr[i + 1];
+                    if (next >= '0' && next <= '9')
+                    {
+                        return GeneratedRules.ClassifyAgentValue(baseStr.Substring(0, i));
+                    }
                 }
             }
 

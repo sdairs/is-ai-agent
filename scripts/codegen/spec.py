@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-ENV_VAR_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
+ENV_VAR_RE = re.compile(r"^[A-Z_][A-Z0-9_]*$")
 ENUM_NAME_RE = re.compile(r"^[A-Z][A-Za-z0-9]*$")
 SLUG_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 ALIAS_RE = re.compile(r"^[a-z0-9]+([_-][a-z0-9]+)*$")

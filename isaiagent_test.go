@@ -13,8 +13,8 @@ import (
 
 func TestAllAgentIDsAndMetadata(t *testing.T) {
 	all := isaiagent.AllAgentIDs()
-	if len(all) != 79 {
-		t.Fatalf("expected 79 known agents, got %d", len(all))
+	if len(all) != 81 {
+		t.Fatalf("expected 81 known agents, got %d", len(all))
 	}
 
 	seen := make(map[isaiagent.AgentID]bool, len(all))

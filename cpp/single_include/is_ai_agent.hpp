@@ -144,7 +144,7 @@ enum class AgentId {
     ClawCode,
     /// Reasonix CLI (declaration-only via `AI_AGENT` / `AGENT`).
     Reasonix,
-    /// LangChain Deep Agents Code (declaration-only via `AI_AGENT` / `AGENT`).
+    /// LangChain Deep Agents Code (`dcode`).
     DeepAgents,
     /// Prime Intellect Prime Agent (declaration-only via `AI_AGENT` / `AGENT`).
     PrimeAgent,
@@ -192,11 +192,15 @@ enum class AgentId {
     Windsurf,
     /// AstrBot CLI.
     AstrBot,
+    /// Microsoft Freehand coding agent harness.
+    Freehand,
+    /// Pydantic AI Pax coding agent (declaration-only via `AI_AGENT` / `AGENT`).
+    Pax,
     /// An agent signal was detected, but its specific identity is not known.
     Unknown,
 };
 
-inline constexpr std::array<AgentId, 79> kAllAgentIds = {{
+inline constexpr std::array<AgentId, 81> kAllAgentIds = {{
     AgentId::ClaudeCode,
     AgentId::Cursor,
     AgentId::CursorCli,
@@ -276,9 +280,11 @@ inline constexpr std::array<AgentId, 79> kAllAgentIds = {{
     AgentId::Jules,
     AgentId::Windsurf,
     AgentId::AstrBot,
+    AgentId::Freehand,
+    AgentId::Pax,
 }};
 
-inline constexpr const std::array<AgentId, 79>& all_agent_ids() noexcept {
+inline constexpr const std::array<AgentId, 81>& all_agent_ids() noexcept {
     return kAllAgentIds;
 }
 
@@ -367,6 +373,8 @@ inline constexpr std::string_view to_string(AgentId id) noexcept {
         case AgentId::Jules: return std::string_view("jules", 5);
         case AgentId::Windsurf: return std::string_view("windsurf", 8);
         case AgentId::AstrBot: return std::string_view("astrbot", 7);
+        case AgentId::Freehand: return std::string_view("freehand", 8);
+        case AgentId::Pax: return std::string_view("pax", 3);
         case AgentId::Unknown: return std::string_view("unknown", 7);
     }
     return std::string_view("unknown", 7);
@@ -453,6 +461,8 @@ inline constexpr std::string_view agent_name(AgentId id) noexcept {
         case AgentId::Jules: return std::string_view("Jules", 5);
         case AgentId::Windsurf: return std::string_view("Windsurf", 8);
         case AgentId::AstrBot: return std::string_view("AstrBot", 7);
+        case AgentId::Freehand: return std::string_view("Freehand", 8);
+        case AgentId::Pax: return std::string_view("Pax", 3);
         case AgentId::Unknown: return std::string_view("AI agent", 8);
     }
     return std::string_view("AI agent", 8);
@@ -460,27 +470,27 @@ inline constexpr std::string_view agent_name(AgentId id) noexcept {
 
 inline std::vector<std::string_view> agent_aliases(AgentId id) {
     switch (id) {
-        case AgentId::ClaudeCode: return {std::string_view("claude-code", 11), std::string_view("claude", 6), std::string_view("claudecode", 10)};
+        case AgentId::ClaudeCode: return {std::string_view("claude-code", 11), std::string_view("claude", 6), std::string_view("claudecode", 10), std::string_view("claude_code", 11)};
         case AgentId::Cursor: return {std::string_view("cursor", 6)};
         case AgentId::CursorCli: return {std::string_view("cursor-cli", 10)};
-        case AgentId::GeminiCli: return {std::string_view("gemini-cli", 10), std::string_view("gemini", 6)};
-        case AgentId::Codex: return {std::string_view("codex", 5)};
-        case AgentId::Augment: return {std::string_view("augment", 7), std::string_view("augment-cli", 11)};
+        case AgentId::GeminiCli: return {std::string_view("gemini-cli", 10), std::string_view("gemini", 6), std::string_view("gemini_cli", 10)};
+        case AgentId::Codex: return {std::string_view("codex", 5), std::string_view("codex-cli", 9), std::string_view("codex_cli", 9)};
+        case AgentId::Augment: return {std::string_view("augment", 7), std::string_view("augment-cli", 11), std::string_view("auggie", 6)};
         case AgentId::Cline: return {std::string_view("cline", 5)};
-        case AgentId::OpenCode: return {std::string_view("opencode", 8)};
+        case AgentId::OpenCode: return {std::string_view("opencode", 8), std::string_view("open_code", 9)};
         case AgentId::Trae: return {std::string_view("trae", 4)};
         case AgentId::Goose: return {std::string_view("goose", 5)};
         case AgentId::Amp: return {std::string_view("amp", 3)};
         case AgentId::Devin: return {std::string_view("devin", 5)};
         case AgentId::Replit: return {std::string_view("replit", 6)};
         case AgentId::Antigravity: return {std::string_view("antigravity", 11)};
-        case AgentId::GitHubCopilot: return {std::string_view("github-copilot", 14), std::string_view("github-copilot-cli", 18), std::string_view("github_copilot_vscode_agent", 27), std::string_view("github_copilot_app_agent", 24), std::string_view("github_copilot_cloud_agent", 26)};
+        case AgentId::GitHubCopilot: return {std::string_view("github-copilot", 14), std::string_view("copilot", 7), std::string_view("copilot-cli", 11), std::string_view("github_copilot", 14), std::string_view("github-copilot-cli", 18), std::string_view("github_copilot_vscode_agent", 27), std::string_view("github_copilot_app_agent", 24), std::string_view("github_copilot_cloud_agent", 26)};
         case AgentId::Crush: return {std::string_view("crush", 5)};
         case AgentId::QwenCode: return {std::string_view("qwen-code", 9), std::string_view("qwen", 4), std::string_view("qwencode", 8)};
         case AgentId::IflowCli: return {std::string_view("iflow-cli", 9), std::string_view("iflow", 5)};
         case AgentId::AmazonQCli: return {std::string_view("amazon-q-cli", 12), std::string_view("amazonq", 7), std::string_view("amazon-q", 8)};
         case AgentId::RooCode: return {std::string_view("roo-code", 8), std::string_view("roo", 3), std::string_view("roocode", 7)};
-        case AgentId::Cowork: return {std::string_view("cowork", 6)};
+        case AgentId::Cowork: return {std::string_view("cowork", 6), std::string_view("claude-cowork", 13)};
         case AgentId::CodeBuddy: return {std::string_view("codebuddy", 9)};
         case AgentId::GrokCli: return {std::string_view("grok-cli", 8), std::string_view("grok", 4)};
         case AgentId::GrokBuild: return {std::string_view("grok-build", 10)};
@@ -515,7 +525,7 @@ inline std::vector<std::string_view> agent_aliases(AgentId id) {
         case AgentId::SandBaseHarness: return {std::string_view("sandbase-harness", 16), std::string_view("sandbase", 8)};
         case AgentId::ClawCode: return {std::string_view("claw-code", 9), std::string_view("claw", 4)};
         case AgentId::Reasonix: return {std::string_view("reasonix", 8), std::string_view("deepseek-reasonix", 17)};
-        case AgentId::DeepAgents: return {std::string_view("deepagents", 10), std::string_view("deep-agents", 11), std::string_view("deep-agents-code", 16)};
+        case AgentId::DeepAgents: return {std::string_view("deepagents", 10), std::string_view("deep-agents", 11), std::string_view("deep-agents-code", 16), std::string_view("deepagents-code", 15), std::string_view("dcode", 5)};
         case AgentId::PrimeAgent: return {std::string_view("prime-agent", 11)};
         case AgentId::Jcode: return {std::string_view("jcode", 5)};
         case AgentId::Codebuff: return {std::string_view("codebuff", 8), std::string_view("freebuff", 8)};
@@ -539,6 +549,8 @@ inline std::vector<std::string_view> agent_aliases(AgentId id) {
         case AgentId::Jules: return {std::string_view("jules", 5), std::string_view("google-jules", 12)};
         case AgentId::Windsurf: return {std::string_view("windsurf", 8), std::string_view("cascade", 7)};
         case AgentId::AstrBot: return {std::string_view("astrbot", 7)};
+        case AgentId::Freehand: return {std::string_view("freehand", 8), std::string_view("freehand-ai", 11)};
+        case AgentId::Pax: return {std::string_view("pax", 3), std::string_view("pydantic-ai-pax", 15)};
         case AgentId::Unknown: return {};
     }
     return {};
@@ -620,7 +632,7 @@ struct ScrubRemovalEntry {
     EnvPredicate predicate;
 };
 
-inline constexpr std::array<AliasEntry, 141> kAliasTable = {{
+inline constexpr std::array<AliasEntry, 157> kAliasTable = {{
     {std::string_view("aider", 5), AgentId::Aider},
     {std::string_view("amazon-q", 8), AgentId::AmazonQCli},
     {std::string_view("amazon-q-cli", 12), AgentId::AmazonQCli},
@@ -629,6 +641,7 @@ inline constexpr std::array<AliasEntry, 141> kAliasTable = {{
     {std::string_view("antigravity", 11), AgentId::Antigravity},
     {std::string_view("apodex", 6), AgentId::FrontierAgent},
     {std::string_view("astrbot", 7), AgentId::AstrBot},
+    {std::string_view("auggie", 6), AgentId::Augment},
     {std::string_view("augment", 7), AgentId::Augment},
     {std::string_view("augment-cli", 11), AgentId::Augment},
     {std::string_view("autohand", 8), AgentId::Autohand},
@@ -636,6 +649,8 @@ inline constexpr std::array<AliasEntry, 141> kAliasTable = {{
     {std::string_view("cascade", 7), AgentId::Windsurf},
     {std::string_view("claude", 6), AgentId::ClaudeCode},
     {std::string_view("claude-code", 11), AgentId::ClaudeCode},
+    {std::string_view("claude-cowork", 13), AgentId::Cowork},
+    {std::string_view("claude_code", 11), AgentId::ClaudeCode},
     {std::string_view("claudecode", 10), AgentId::ClaudeCode},
     {std::string_view("claw", 4), AgentId::ClawCode},
     {std::string_view("claw-code", 9), AgentId::ClawCode},
@@ -644,14 +659,20 @@ inline constexpr std::array<AliasEntry, 141> kAliasTable = {{
     {std::string_view("codebuff", 8), AgentId::Codebuff},
     {std::string_view("codewhale", 9), AgentId::CodeWhale},
     {std::string_view("codex", 5), AgentId::Codex},
+    {std::string_view("codex-cli", 9), AgentId::Codex},
+    {std::string_view("codex_cli", 9), AgentId::Codex},
+    {std::string_view("copilot", 7), AgentId::GitHubCopilot},
+    {std::string_view("copilot-cli", 11), AgentId::GitHubCopilot},
     {std::string_view("cowork", 6), AgentId::Cowork},
     {std::string_view("crush", 5), AgentId::Crush},
     {std::string_view("cue", 3), AgentId::Cue},
     {std::string_view("cursor", 6), AgentId::Cursor},
     {std::string_view("cursor-cli", 10), AgentId::CursorCli},
+    {std::string_view("dcode", 5), AgentId::DeepAgents},
     {std::string_view("deep-agents", 11), AgentId::DeepAgents},
     {std::string_view("deep-agents-code", 16), AgentId::DeepAgents},
     {std::string_view("deepagents", 10), AgentId::DeepAgents},
+    {std::string_view("deepagents-code", 15), AgentId::DeepAgents},
     {std::string_view("deepseek-harness", 16), AgentId::DeepSeekHarness},
     {std::string_view("deepseek-reasonix", 17), AgentId::Reasonix},
     {std::string_view("devin", 5), AgentId::Devin},
@@ -663,14 +684,18 @@ inline constexpr std::array<AliasEntry, 141> kAliasTable = {{
     {std::string_view("factory-droid", 13), AgentId::Droid},
     {std::string_view("firebender", 10), AgentId::Firebender},
     {std::string_view("freebuff", 8), AgentId::Codebuff},
+    {std::string_view("freehand", 8), AgentId::Freehand},
+    {std::string_view("freehand-ai", 11), AgentId::Freehand},
     {std::string_view("frontier-agent", 14), AgentId::FrontierAgent},
     {std::string_view("fx", 2), AgentId::Fx},
     {std::string_view("gemini", 6), AgentId::GeminiCli},
     {std::string_view("gemini-cli", 10), AgentId::GeminiCli},
     {std::string_view("gemini-spark", 12), AgentId::GeminiTasks},
     {std::string_view("gemini-tasks", 12), AgentId::GeminiTasks},
+    {std::string_view("gemini_cli", 10), AgentId::GeminiCli},
     {std::string_view("github-copilot", 14), AgentId::GitHubCopilot},
     {std::string_view("github-copilot-cli", 18), AgentId::GitHubCopilot},
+    {std::string_view("github_copilot", 14), AgentId::GitHubCopilot},
     {std::string_view("github_copilot_app_agent", 24), AgentId::GitHubCopilot},
     {std::string_view("github_copilot_cloud_agent", 26), AgentId::GitHubCopilot},
     {std::string_view("github_copilot_vscode_agent", 27), AgentId::GitHubCopilot},
@@ -720,14 +745,17 @@ inline constexpr std::array<AliasEntry, 141> kAliasTable = {{
     {std::string_view("nanoclaw", 8), AgentId::NanoClaw},
     {std::string_view("oh-my-pi", 8), AgentId::OhMyPi},
     {std::string_view("omp", 3), AgentId::OhMyPi},
+    {std::string_view("open_code", 9), AgentId::OpenCode},
     {std::string_view("openclaw", 8), AgentId::OpenClaw},
     {std::string_view("opencode", 8), AgentId::OpenCode},
     {std::string_view("openhands", 9), AgentId::OpenHands},
     {std::string_view("oz", 2), AgentId::Warp},
+    {std::string_view("pax", 3), AgentId::Pax},
     {std::string_view("pi", 2), AgentId::Pi},
     {std::string_view("pico-claw", 9), AgentId::PicoClaw},
     {std::string_view("picoclaw", 8), AgentId::PicoClaw},
     {std::string_view("prime-agent", 11), AgentId::PrimeAgent},
+    {std::string_view("pydantic-ai-pax", 15), AgentId::Pax},
     {std::string_view("qoder", 5), AgentId::QoderCli},
     {std::string_view("qoder-cli", 9), AgentId::QoderCli},
     {std::string_view("qoder-cn-cli", 12), AgentId::QoderCli},
@@ -933,6 +961,10 @@ inline constexpr std::array<EnvPredicate, 1> kSessionRules_ZCode = {{
     EnvPredicate::nonblank(std::string_view("ZCODE_SESSION_ID", 16)),
 }};
 
+inline constexpr std::array<EnvPredicate, 1> kSessionRules_Droid = {{
+    EnvPredicate::nonblank(std::string_view("FACTORY_SESSION_ID", 18)),
+}};
+
 inline constexpr std::array<EnvPredicate, 1> kSessionRules_OhMyPi = {{
     EnvPredicate::nonblank(std::string_view("PI_SESSION_ID", 13)),
 }};
@@ -981,6 +1013,7 @@ inline constexpr PredicateSpan session_rules_for(AgentId id) noexcept {
         case AgentId::LettaCode: return {kSessionRules_LettaCode.data(), kSessionRules_LettaCode.size()};
         case AgentId::QoderCli: return {kSessionRules_QoderCli.data(), kSessionRules_QoderCli.size()};
         case AgentId::ZCode: return {kSessionRules_ZCode.data(), kSessionRules_ZCode.size()};
+        case AgentId::Droid: return {kSessionRules_Droid.data(), kSessionRules_Droid.size()};
         case AgentId::OhMyPi: return {kSessionRules_OhMyPi.data(), kSessionRules_OhMyPi.size()};
         case AgentId::CodeWhale: return {kSessionRules_CodeWhale.data(), kSessionRules_CodeWhale.size()};
         case AgentId::GrokBot: return {kSessionRules_GrokBot.data(), kSessionRules_GrokBot.size()};
@@ -990,7 +1023,7 @@ inline constexpr PredicateSpan session_rules_for(AgentId id) noexcept {
     }
 }
 
-inline constexpr std::array<RuleEntry, 130> kRules = {{
+inline constexpr std::array<RuleEntry, 138> kRules = {{
     {EnvPredicate::nonblank(std::string_view("SAND_AGENT", 10)), AgentId::GrokBot},
     {EnvPredicate::nonblank(std::string_view("SAND_BOX_BOOT_ID", 16)), AgentId::GrokBot},
     {EnvPredicate::nonblank(std::string_view("SAND_BOX_STORE_ID", 17)), AgentId::GrokBot},
@@ -1014,11 +1047,18 @@ inline constexpr std::array<RuleEntry, 130> kRules = {{
     {EnvPredicate::nonblank(std::string_view("ZCODE_RUNTIME_ENV", 17)), AgentId::ZCode},
     {EnvPredicate::nonblank(std::string_view("ZCODE_APP_VERSION", 17)), AgentId::ZCode},
     {EnvPredicate::nonblank(std::string_view("DROID_CLI", 9)), AgentId::Droid},
+    {EnvPredicate::nonblank(std::string_view("FACTORY_SESSION_ID", 18)), AgentId::Droid},
+    {EnvPredicate::nonblank(std::string_view("DROID_PROTECTED_PID", 19)), AgentId::Droid},
     {EnvPredicate::nonblank(std::string_view("FACTORY_PROJECT_DIR", 19)), AgentId::Droid},
     {EnvPredicate::nonblank(std::string_view("DROID_PROJECT_DIR", 17)), AgentId::Droid},
     {EnvPredicate::nonblank(std::string_view("DROID_PLUGIN_ROOT", 17)), AgentId::Droid},
     {EnvPredicate::nonblank(std::string_view("DROID_PLUGIN_DATA", 17)), AgentId::Droid},
     {EnvPredicate::nonblank(std::string_view("MUSE_RELEASE_INFO", 17)), AgentId::MuseCode},
+    {EnvPredicate::exact(std::string_view("GROK_AGENT", 10), std::string_view("1", 1)), AgentId::GrokBuild},
+    {EnvPredicate::nonblank(std::string_view("GROK_SESSION_ID", 15)), AgentId::GrokBuild},
+    {EnvPredicate::exact(std::string_view("OMPCODE", 7), std::string_view("1", 1)), AgentId::OhMyPi},
+    {EnvPredicate::nonblank(std::string_view("OMP_BASH_SESSION", 16)), AgentId::OhMyPi},
+    {EnvPredicate::nonblank(std::string_view("PI_TOOL_CALL_ID", 15)), AgentId::OhMyPi},
     {EnvPredicate::nonempty(std::string_view("CLAUDE_CODE_IS_COWORK", 21)), AgentId::Cowork},
     {EnvPredicate::exact(std::string_view("CLAUDE_CODE_CHILD_SESSION", 25), std::string_view("1", 1)), AgentId::ClaudeCode},
     {EnvPredicate::nonempty(std::string_view("CLAUDECODE", 10)), AgentId::ClaudeCode},
@@ -1048,14 +1088,13 @@ inline constexpr std::array<RuleEntry, 130> kRules = {{
     {EnvPredicate::nonblank(std::string_view("ROO_CLI_RUNTIME", 15)), AgentId::RooCode},
     {EnvPredicate::nonempty(std::string_view("CRUSH", 5)), AgentId::Crush},
     {EnvPredicate::nonempty(std::string_view("IFLOW_CLI", 9)), AgentId::IflowCli},
-    {EnvPredicate::nonblank(std::string_view("GROK_SESSION_ID", 15)), AgentId::GrokBuild},
     {EnvPredicate::nonempty(std::string_view("OZ_RUN_ID", 9)), AgentId::Warp},
     {EnvPredicate::nonblank(std::string_view("MAVIS_SESSION_TRANSFER_CLIENT", 29)), AgentId::MiniMaxCode},
-    {EnvPredicate::nonblank(std::string_view("OMP_BASH_SESSION", 16)), AgentId::OhMyPi},
-    {EnvPredicate::nonblank(std::string_view("PI_TOOL_CALL_ID", 15)), AgentId::OhMyPi},
+    {EnvPredicate::nonblank(std::string_view("__MAVIS_MCODE_TOOLS_BROKER_ENDPOINT", 35)), AgentId::MiniMaxCode},
     {EnvPredicate::nonempty(std::string_view("PI_CODING_AGENT", 15)), AgentId::Pi},
     {EnvPredicate::nonblank(std::string_view("PI_SESSION_ID", 13)), AgentId::Pi},
     {EnvPredicate::nonempty(std::string_view("KIRO_AGENT_PATH", 15)), AgentId::Kiro},
+    {EnvPredicate::nonblank(std::string_view("KIRO_SESSION_ID", 15)), AgentId::Kiro},
     {EnvPredicate::all(kPredGroup_1), AgentId::Kiro},
     {EnvPredicate::nonempty(std::string_view("FIREBENDER_TERMINAL", 19)), AgentId::Firebender},
     {EnvPredicate::contains(std::string_view("AWS_EXECUTION_ENV", 17), std::string_view("AmazonQ-For-CLI", 15)), AgentId::AmazonQCli},
@@ -1093,6 +1132,8 @@ inline constexpr std::array<RuleEntry, 130> kRules = {{
     {EnvPredicate::nonblank(std::string_view("FX_AGENT", 8)), AgentId::Fx},
     {EnvPredicate::nonblank(std::string_view("FX_PARENT_SESSION_ID", 20)), AgentId::Fx},
     {EnvPredicate::nonblank(std::string_view("FX_BIN", 6)), AgentId::Fx},
+    {EnvPredicate::exact(std::string_view("DEEPAGENTS_CODE", 15), std::string_view("1", 1)), AgentId::DeepAgents},
+    {EnvPredicate::nonblank(std::string_view("FREEHAND_SESSION", 16)), AgentId::Freehand},
     {EnvPredicate::exact(std::string_view("OR_APP_NAME", 11), std::string_view("Aider", 5)), AgentId::Aider},
     {EnvPredicate::nonblank(std::string_view("CODEWHALE_AGENT_PROJECT", 23)), AgentId::CodeWhale},
     {EnvPredicate::nonblank(std::string_view("CODEWHALE_AGENT_POSTURE", 23)), AgentId::CodeWhale},
@@ -1161,7 +1202,7 @@ inline constexpr std::array<ScrubRemovalEntry, 6> kScrubConditionalRemovals = {{
     {std::string_view("PAGER", 5), EnvPredicate::exact(std::string_view("PAGER", 5), std::string_view("", 0))},
 }};
 
-inline constexpr std::array<std::string_view, 150> kDetectionEnvVars = {{
+inline constexpr std::array<std::string_view, 157> kDetectionEnvVars = {{
     std::string_view("AI_AGENT", 8),
     std::string_view("AGENT", 5),
     std::string_view("CLAUDE_CODE_IS_COWORK", 21),
@@ -1191,11 +1232,18 @@ inline constexpr std::array<std::string_view, 150> kDetectionEnvVars = {{
     std::string_view("ZCODE_RUNTIME_ENV", 17),
     std::string_view("ZCODE_APP_VERSION", 17),
     std::string_view("DROID_CLI", 9),
+    std::string_view("FACTORY_SESSION_ID", 18),
+    std::string_view("DROID_PROTECTED_PID", 19),
     std::string_view("FACTORY_PROJECT_DIR", 19),
     std::string_view("DROID_PROJECT_DIR", 17),
     std::string_view("DROID_PLUGIN_ROOT", 17),
     std::string_view("DROID_PLUGIN_DATA", 17),
     std::string_view("MUSE_RELEASE_INFO", 17),
+    std::string_view("GROK_AGENT", 10),
+    std::string_view("GROK_SESSION_ID", 15),
+    std::string_view("OMPCODE", 7),
+    std::string_view("OMP_BASH_SESSION", 16),
+    std::string_view("PI_TOOL_CALL_ID", 15),
     std::string_view("CLAUDE_CODE_CHILD_SESSION", 25),
     std::string_view("CLAUDECODE", 10),
     std::string_view("CLAUDE_CODE_ENTRYPOINT", 22),
@@ -1223,14 +1271,13 @@ inline constexpr std::array<std::string_view, 150> kDetectionEnvVars = {{
     std::string_view("ROO_CLI_RUNTIME", 15),
     std::string_view("CRUSH", 5),
     std::string_view("IFLOW_CLI", 9),
-    std::string_view("GROK_SESSION_ID", 15),
     std::string_view("OZ_RUN_ID", 9),
     std::string_view("MAVIS_SESSION_TRANSFER_CLIENT", 29),
-    std::string_view("OMP_BASH_SESSION", 16),
-    std::string_view("PI_TOOL_CALL_ID", 15),
+    std::string_view("__MAVIS_MCODE_TOOLS_BROKER_ENDPOINT", 35),
     std::string_view("PI_CODING_AGENT", 15),
     std::string_view("PI_SESSION_ID", 13),
     std::string_view("KIRO_AGENT_PATH", 15),
+    std::string_view("KIRO_SESSION_ID", 15),
     std::string_view("AGENT_CONTEXT_OUT", 17),
     std::string_view("AGENT_DISPLAY_OUT", 17),
     std::string_view("FIREBENDER_TERMINAL", 19),
@@ -1269,6 +1316,8 @@ inline constexpr std::array<std::string_view, 150> kDetectionEnvVars = {{
     std::string_view("FX_AGENT", 8),
     std::string_view("FX_PARENT_SESSION_ID", 20),
     std::string_view("FX_BIN", 6),
+    std::string_view("DEEPAGENTS_CODE", 15),
+    std::string_view("FREEHAND_SESSION", 16),
     std::string_view("OR_APP_NAME", 11),
     std::string_view("CODEWHALE_AGENT_PROJECT", 23),
     std::string_view("CODEWHALE_AGENT_POSTURE", 23),
@@ -1308,7 +1357,6 @@ inline constexpr std::array<std::string_view, 150> kDetectionEnvVars = {{
     std::string_view("QWEN_CODE_SESSION_ID", 20),
     std::string_view("CLAUDE_SESSION_ID", 17),
     std::string_view("DSH_SESSION_ID", 14),
-    std::string_view("KIRO_SESSION_ID", 15),
     std::string_view("QODER_SESSION_ID", 16),
     std::string_view("QODERCN_SESSION_ID", 18),
     std::string_view("JARVIS_SESSION_ID", 17),
@@ -1479,12 +1527,9 @@ inline AgentId classify_generic_value(std::string_view value) {
         base = head;
     }
 
-    const std::size_t us_pos = base.find('_');
-    if (us_pos != std::string_view::npos) {
-        const std::string_view head = base.substr(0, us_pos);
-        const std::string_view tail = base.substr(us_pos + 1);
-        if (!tail.empty() && is_ascii_digit(tail[0])) {
-            return classify_agent_value(head);
+    for (std::size_t i = 0; i + 1 < base.size(); ++i) {
+        if (base[i] == '_' && is_ascii_digit(base[i + 1])) {
+            return classify_agent_value(base.substr(0, i));
         }
     }
 

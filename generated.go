@@ -173,7 +173,7 @@ const (
 	// AgentReasonix: Reasonix CLI (declaration-only via `AI_AGENT` / `AGENT`).
 	AgentReasonix AgentID = "reasonix"
 
-	// AgentDeepAgents: LangChain Deep Agents Code (declaration-only via `AI_AGENT` / `AGENT`).
+	// AgentDeepAgents: LangChain Deep Agents Code (`dcode`).
 	AgentDeepAgents AgentID = "deepagents"
 
 	// AgentPrimeAgent: Prime Intellect Prime Agent (declaration-only via `AI_AGENT` / `AGENT`).
@@ -244,6 +244,12 @@ const (
 
 	// AgentAstrBot: AstrBot CLI.
 	AgentAstrBot AgentID = "astrbot"
+
+	// AgentFreehand: Microsoft Freehand coding agent harness.
+	AgentFreehand AgentID = "freehand"
+
+	// AgentPax: Pydantic AI Pax coding agent (declaration-only via `AI_AGENT` / `AGENT`).
+	AgentPax AgentID = "pax"
 
 	// AgentUnknown: An agent signal was detected, but its specific identity is not known.
 	AgentUnknown AgentID = "unknown"
@@ -331,12 +337,14 @@ var allKnownAgents = []AgentID{
 	AgentJules,
 	AgentWindsurf,
 	AgentAstrBot,
+	AgentFreehand,
+	AgentPax,
 }
 
 var agentMeta = map[AgentID]agentMetadata{
 	AgentClaudeCode: {
 		name:    "Claude Code",
-		aliases: []string{"claude-code", "claude", "claudecode"},
+		aliases: []string{"claude-code", "claude", "claudecode", "claude_code"},
 		sessionRules: []envPredicate{
 			predNonempty("CLAUDE_CODE_SESSION_ID"),
 		},
@@ -359,18 +367,18 @@ var agentMeta = map[AgentID]agentMetadata{
 	},
 	AgentGeminiCli: {
 		name:    "Gemini CLI",
-		aliases: []string{"gemini-cli", "gemini"},
+		aliases: []string{"gemini-cli", "gemini", "gemini_cli"},
 	},
 	AgentCodex: {
 		name:    "OpenAI Codex",
-		aliases: []string{"codex"},
+		aliases: []string{"codex", "codex-cli", "codex_cli"},
 		sessionRules: []envPredicate{
 			predNonempty("CODEX_THREAD_ID"),
 		},
 	},
 	AgentAugment: {
 		name:    "Augment",
-		aliases: []string{"augment", "augment-cli"},
+		aliases: []string{"augment", "augment-cli", "auggie"},
 	},
 	AgentCline: {
 		name:    "Cline",
@@ -381,7 +389,7 @@ var agentMeta = map[AgentID]agentMetadata{
 	},
 	AgentOpenCode: {
 		name:    "OpenCode",
-		aliases: []string{"opencode"},
+		aliases: []string{"opencode", "open_code"},
 		sessionRules: []envPredicate{
 			predNonblank("OPENCODE_SESSION_ID"),
 		},
@@ -422,7 +430,7 @@ var agentMeta = map[AgentID]agentMetadata{
 	},
 	AgentGitHubCopilot: {
 		name:    "GitHub Copilot",
-		aliases: []string{"github-copilot", "github-copilot-cli", "github_copilot_vscode_agent", "github_copilot_app_agent", "github_copilot_cloud_agent"},
+		aliases: []string{"github-copilot", "copilot", "copilot-cli", "github_copilot", "github-copilot-cli", "github_copilot_vscode_agent", "github_copilot_app_agent", "github_copilot_cloud_agent"},
 		sessionRules: []envPredicate{
 			predNonempty("COPILOT_AGENT_SESSION_ID"),
 			predNonempty("COPILOT_AGENT_JOB_ID"),
@@ -459,7 +467,7 @@ var agentMeta = map[AgentID]agentMetadata{
 	},
 	AgentCowork: {
 		name:    "Claude Cowork",
-		aliases: []string{"cowork"},
+		aliases: []string{"cowork", "claude-cowork"},
 		sessionRules: []envPredicate{
 			predNonempty("CLAUDE_CODE_SESSION_ID"),
 		},
@@ -609,6 +617,9 @@ var agentMeta = map[AgentID]agentMetadata{
 	AgentDroid: {
 		name:    "Factory Droid",
 		aliases: []string{"droid", "factory-droid", "factory"},
+		sessionRules: []envPredicate{
+			predNonblank("FACTORY_SESSION_ID"),
+		},
 	},
 	AgentOhMyPi: {
 		name:    "Oh My Pi",
@@ -646,7 +657,7 @@ var agentMeta = map[AgentID]agentMetadata{
 	},
 	AgentDeepAgents: {
 		name:    "Deep Agents",
-		aliases: []string{"deepagents", "deep-agents", "deep-agents-code"},
+		aliases: []string{"deepagents", "deep-agents", "deep-agents-code", "deepagents-code", "dcode"},
 	},
 	AgentPrimeAgent: {
 		name:    "Prime Agent",
@@ -749,21 +760,35 @@ var agentMeta = map[AgentID]agentMetadata{
 		name:    "AstrBot",
 		aliases: []string{"astrbot"},
 	},
+	AgentFreehand: {
+		name:    "Freehand",
+		aliases: []string{"freehand", "freehand-ai"},
+	},
+	AgentPax: {
+		name:    "Pax",
+		aliases: []string{"pax", "pydantic-ai-pax"},
+	},
 }
 
 var aliasMap = map[string]AgentID{
 	"claude-code":                 AgentClaudeCode,
 	"claude":                      AgentClaudeCode,
 	"claudecode":                  AgentClaudeCode,
+	"claude_code":                 AgentClaudeCode,
 	"cursor":                      AgentCursor,
 	"cursor-cli":                  AgentCursorCli,
 	"gemini-cli":                  AgentGeminiCli,
 	"gemini":                      AgentGeminiCli,
+	"gemini_cli":                  AgentGeminiCli,
 	"codex":                       AgentCodex,
+	"codex-cli":                   AgentCodex,
+	"codex_cli":                   AgentCodex,
 	"augment":                     AgentAugment,
 	"augment-cli":                 AgentAugment,
+	"auggie":                      AgentAugment,
 	"cline":                       AgentCline,
 	"opencode":                    AgentOpenCode,
+	"open_code":                   AgentOpenCode,
 	"trae":                        AgentTrae,
 	"goose":                       AgentGoose,
 	"amp":                         AgentAmp,
@@ -771,6 +796,9 @@ var aliasMap = map[string]AgentID{
 	"replit":                      AgentReplit,
 	"antigravity":                 AgentAntigravity,
 	"github-copilot":              AgentGitHubCopilot,
+	"copilot":                     AgentGitHubCopilot,
+	"copilot-cli":                 AgentGitHubCopilot,
+	"github_copilot":              AgentGitHubCopilot,
 	"github-copilot-cli":          AgentGitHubCopilot,
 	"github_copilot_vscode_agent": AgentGitHubCopilot,
 	"github_copilot_app_agent":    AgentGitHubCopilot,
@@ -788,6 +816,7 @@ var aliasMap = map[string]AgentID{
 	"roo":                         AgentRooCode,
 	"roocode":                     AgentRooCode,
 	"cowork":                      AgentCowork,
+	"claude-cowork":               AgentCowork,
 	"codebuddy":                   AgentCodeBuddy,
 	"grok-cli":                    AgentGrokCli,
 	"grok":                        AgentGrokCli,
@@ -856,6 +885,8 @@ var aliasMap = map[string]AgentID{
 	"deepagents":                  AgentDeepAgents,
 	"deep-agents":                 AgentDeepAgents,
 	"deep-agents-code":            AgentDeepAgents,
+	"deepagents-code":             AgentDeepAgents,
+	"dcode":                       AgentDeepAgents,
 	"prime-agent":                 AgentPrimeAgent,
 	"jcode":                       AgentJcode,
 	"codebuff":                    AgentCodebuff,
@@ -893,6 +924,10 @@ var aliasMap = map[string]AgentID{
 	"windsurf":                    AgentWindsurf,
 	"cascade":                     AgentWindsurf,
 	"astrbot":                     AgentAstrBot,
+	"freehand":                    AgentFreehand,
+	"freehand-ai":                 AgentFreehand,
+	"pax":                         AgentPax,
+	"pydantic-ai-pax":             AgentPax,
 }
 
 var genericVars = []string{"AI_AGENT", "AGENT"}
@@ -932,11 +967,18 @@ var rules = []detectionRule{
 	{predicate: predNonblank("ZCODE_RUNTIME_ENV"), agent: AgentZCode},
 	{predicate: predNonblank("ZCODE_APP_VERSION"), agent: AgentZCode},
 	{predicate: predNonblank("DROID_CLI"), agent: AgentDroid},
+	{predicate: predNonblank("FACTORY_SESSION_ID"), agent: AgentDroid},
+	{predicate: predNonblank("DROID_PROTECTED_PID"), agent: AgentDroid},
 	{predicate: predNonblank("FACTORY_PROJECT_DIR"), agent: AgentDroid},
 	{predicate: predNonblank("DROID_PROJECT_DIR"), agent: AgentDroid},
 	{predicate: predNonblank("DROID_PLUGIN_ROOT"), agent: AgentDroid},
 	{predicate: predNonblank("DROID_PLUGIN_DATA"), agent: AgentDroid},
 	{predicate: predNonblank("MUSE_RELEASE_INFO"), agent: AgentMuseCode},
+	{predicate: predExact("GROK_AGENT", "1"), agent: AgentGrokBuild},
+	{predicate: predNonblank("GROK_SESSION_ID"), agent: AgentGrokBuild},
+	{predicate: predExact("OMPCODE", "1"), agent: AgentOhMyPi},
+	{predicate: predNonblank("OMP_BASH_SESSION"), agent: AgentOhMyPi},
+	{predicate: predNonblank("PI_TOOL_CALL_ID"), agent: AgentOhMyPi},
 	{predicate: predNonempty("CLAUDE_CODE_IS_COWORK"), agent: AgentCowork},
 	{predicate: predExact("CLAUDE_CODE_CHILD_SESSION", "1"), agent: AgentClaudeCode},
 	{predicate: predNonempty("CLAUDECODE"), agent: AgentClaudeCode},
@@ -966,14 +1008,13 @@ var rules = []detectionRule{
 	{predicate: predNonblank("ROO_CLI_RUNTIME"), agent: AgentRooCode},
 	{predicate: predNonempty("CRUSH"), agent: AgentCrush},
 	{predicate: predNonempty("IFLOW_CLI"), agent: AgentIflowCli},
-	{predicate: predNonblank("GROK_SESSION_ID"), agent: AgentGrokBuild},
 	{predicate: predNonempty("OZ_RUN_ID"), agent: AgentWarp},
 	{predicate: predNonblank("MAVIS_SESSION_TRANSFER_CLIENT"), agent: AgentMiniMaxCode},
-	{predicate: predNonblank("OMP_BASH_SESSION"), agent: AgentOhMyPi},
-	{predicate: predNonblank("PI_TOOL_CALL_ID"), agent: AgentOhMyPi},
+	{predicate: predNonblank("__MAVIS_MCODE_TOOLS_BROKER_ENDPOINT"), agent: AgentMiniMaxCode},
 	{predicate: predNonempty("PI_CODING_AGENT"), agent: AgentPi},
 	{predicate: predNonblank("PI_SESSION_ID"), agent: AgentPi},
 	{predicate: predNonempty("KIRO_AGENT_PATH"), agent: AgentKiro},
+	{predicate: predNonblank("KIRO_SESSION_ID"), agent: AgentKiro},
 	{
 		predicate: predAll(
 			predNonempty("AGENT_CONTEXT_OUT"),
@@ -1017,6 +1058,8 @@ var rules = []detectionRule{
 	{predicate: predNonblank("FX_AGENT"), agent: AgentFx},
 	{predicate: predNonblank("FX_PARENT_SESSION_ID"), agent: AgentFx},
 	{predicate: predNonblank("FX_BIN"), agent: AgentFx},
+	{predicate: predExact("DEEPAGENTS_CODE", "1"), agent: AgentDeepAgents},
+	{predicate: predNonblank("FREEHAND_SESSION"), agent: AgentFreehand},
 	{predicate: predExact("OR_APP_NAME", "Aider"), agent: AgentAider},
 	{predicate: predNonblank("CODEWHALE_AGENT_PROJECT"), agent: AgentCodeWhale},
 	{predicate: predNonblank("CODEWHALE_AGENT_POSTURE"), agent: AgentCodeWhale},
@@ -1168,11 +1211,18 @@ var detectionEnvVars = []string{
 	"ZCODE_RUNTIME_ENV",
 	"ZCODE_APP_VERSION",
 	"DROID_CLI",
+	"FACTORY_SESSION_ID",
+	"DROID_PROTECTED_PID",
 	"FACTORY_PROJECT_DIR",
 	"DROID_PROJECT_DIR",
 	"DROID_PLUGIN_ROOT",
 	"DROID_PLUGIN_DATA",
 	"MUSE_RELEASE_INFO",
+	"GROK_AGENT",
+	"GROK_SESSION_ID",
+	"OMPCODE",
+	"OMP_BASH_SESSION",
+	"PI_TOOL_CALL_ID",
 	"CLAUDE_CODE_CHILD_SESSION",
 	"CLAUDECODE",
 	"CLAUDE_CODE_ENTRYPOINT",
@@ -1200,14 +1250,13 @@ var detectionEnvVars = []string{
 	"ROO_CLI_RUNTIME",
 	"CRUSH",
 	"IFLOW_CLI",
-	"GROK_SESSION_ID",
 	"OZ_RUN_ID",
 	"MAVIS_SESSION_TRANSFER_CLIENT",
-	"OMP_BASH_SESSION",
-	"PI_TOOL_CALL_ID",
+	"__MAVIS_MCODE_TOOLS_BROKER_ENDPOINT",
 	"PI_CODING_AGENT",
 	"PI_SESSION_ID",
 	"KIRO_AGENT_PATH",
+	"KIRO_SESSION_ID",
 	"AGENT_CONTEXT_OUT",
 	"AGENT_DISPLAY_OUT",
 	"FIREBENDER_TERMINAL",
@@ -1246,6 +1295,8 @@ var detectionEnvVars = []string{
 	"FX_AGENT",
 	"FX_PARENT_SESSION_ID",
 	"FX_BIN",
+	"DEEPAGENTS_CODE",
+	"FREEHAND_SESSION",
 	"OR_APP_NAME",
 	"CODEWHALE_AGENT_PROJECT",
 	"CODEWHALE_AGENT_POSTURE",
@@ -1285,7 +1336,6 @@ var detectionEnvVars = []string{
 	"QWEN_CODE_SESSION_ID",
 	"CLAUDE_SESSION_ID",
 	"DSH_SESSION_ID",
-	"KIRO_SESSION_ID",
 	"QODER_SESSION_ID",
 	"QODERCN_SESSION_ID",
 	"JARVIS_SESSION_ID",
