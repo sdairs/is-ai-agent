@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(is_ai_agent VERSION 0.9.0 LANGUAGES CXX)
+project(is_ai_agent VERSION 0.10.0 LANGUAGES CXX)
 
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     set(IS_AI_AGENT_MASTER_PROJECT ON)

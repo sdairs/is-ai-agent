@@ -9,7 +9,7 @@ if(NOT DEFINED IS_AI_AGENT_MASTER_PROJECT)
 endif()
 
 if(NOT PROJECT_NAME STREQUAL "is_ai_agent")
-    project(is_ai_agent VERSION 0.9.0 LANGUAGES CXX)
+    project(is_ai_agent VERSION 0.10.0 LANGUAGES CXX)
 endif()
 
 include(GNUInstallDirs)

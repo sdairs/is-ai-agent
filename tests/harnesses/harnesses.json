@@ -7,45 +7,45 @@
   },
   "qwen-code": {
     "package": "@qwen-code/qwen-code",
-    "version": "0.30.5",
+    "version": "0.30.6",
     "executable": "qwen",
     "tool": "run_shell_command"
   },
   "opencode": {
     "package": "@opencode/cli",
-    "version": "2.6.0",
+    "version": "2.6.4",
     "executable": "opencode",
     "tool": "shell"
   },
   "github-copilot": {
     "package": "@github/copilot",
-    "version": "1.0.128",
+    "version": "1.0.129",
     "executable": "copilot",
     "tool": "bash",
     "evidence": "provider"
   },
   "crush": {
     "package": "@charmland/crush",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "executable": "crush",
     "tool": "bash",
     "evidence": "provider"
   },
   "goose": {
     "package": "goose",
-    "version": "1.63.0",
+    "version": "1.64.0",
     "executable": "goose",
     "tool": "shell",
     "evidence": "provider",
     "assets": {
       "arm64": {
-        "url": "https://github.com/aaif-goose/goose/releases/download/v1.63.0/goose-aarch64-unknown-linux-musl.tar.gz",
-        "sha256": "57a07d3ab07b18437fa2f85ad3a92157976564b6492f1e22bafcd494fa33bd77",
+        "url": "https://github.com/aaif-goose/goose/releases/download/v1.64.0/goose-aarch64-unknown-linux-musl.tar.gz",
+        "sha256": "be89e888a0bdf0ec098246b33a3ba35acc5dc96b09b78f109340d1f1796e0775",
         "arch": "aarch64"
       },
       "x64": {
-        "url": "https://github.com/aaif-goose/goose/releases/download/v1.63.0/goose-x86_64-unknown-linux-musl.tar.gz",
-        "sha256": "802eb4904901987f5e1729dcc71af9c40be4f4adc42c26d17b8f2551cb7d80f6",
+        "url": "https://github.com/aaif-goose/goose/releases/download/v1.64.0/goose-x86_64-unknown-linux-musl.tar.gz",
+        "sha256": "b5e60faa5ba4a90d146ecd2dd49d10a4d87155a0ef87bf12e0069ddae095e5f2",
         "arch": "x86_64"
       }
     }
@@ -59,21 +59,21 @@
   },
   "codex": {
     "package": "@openai/codex",
-    "version": "0.178.0",
+    "version": "0.179.0",
     "executable": "codex",
     "tool": "exec_command",
     "evidence": "provider"
   },
   "claude-code": {
     "package": "@anthropic-ai/claude-code",
-    "version": "2.1.351",
+    "version": "2.1.353",
     "executable": "claude",
     "tool": "Bash",
     "evidence": "provider"
   },
   "gemini-cli": {
     "package": "@google/gemini-cli",
-    "version": "0.74.0",
+    "version": "0.74.1",
     "executable": "gemini",
     "tool": "run_shell_command",
     "evidence": "provider",
@@ -81,21 +81,21 @@
   },
   "deepseek-harness": {
     "package": "@deepseek-ai/dsh",
-    "version": "0.3.0-rc.3",
+    "version": "0.3.0-rc.4",
     "executable": "dsh",
     "tool": "bash",
     "evidence": "provider"
   },
   "kilo-code": {
     "package": "@kilocode/cli",
-    "version": "7.9.0",
+    "version": "7.10.0",
     "executable": "kilo",
     "tool": "bash",
     "evidence": "provider"
   },
   "openclaw": {
     "package": "openclaw",
-    "version": "2026.12.14",
+    "version": "2026.12.16",
     "executable": "openclaw",
     "tool": "exec",
     "evidence": "provider"
@@ -116,26 +116,26 @@
     "evidence": "provider",
     "python": "3.14",
     "source": {
-      "url": "https://codeload.github.com/NousResearch/hermes-agent/tar.gz/bfc3c81caa2837c53baa6930c3c9a458b1c0acc0",
-      "sha256": "41e366fd7c6e271b73d0192f5bd4a54dadf8c37b25f5b671499c4fbefba2f413"
+      "url": "https://codeload.github.com/NousResearch/hermes-agent/tar.gz/364f6582025d4c9c85690e1030924699f175b02d",
+      "sha256": "ce0fa77bf11cd51045b4fefc738567c871e4d425b487b5610124beea3f569202"
     }
   },
   "vtcode": {
     "package": "vtcode",
-    "version": "0.192.0",
+    "version": "0.192.3",
     "executable": "vtcode",
     "tool": "exec_command",
     "evidence": "provider",
     "loopback_gateway": true,
     "assets": {
       "arm64": {
-        "url": "https://github.com/vinhnx/VTCode/releases/download/0.192.0/vtcode-0.192.0-aarch64-unknown-linux-gnu.tar.gz",
-        "sha256": "9a75c96c206da141a8a5c35f306b72b74acad2ea470c10cc53d577f18f9d3e3a",
+        "url": "https://github.com/vinhnx/VTCode/releases/download/0.192.3/vtcode-0.192.3-aarch64-unknown-linux-gnu.tar.gz",
+        "sha256": "0b285553378b58421d2d5a844f7fa362868c712cbd926abf3f1527df0dfa49b1",
         "arch": "aarch64"
       },
       "x64": {
-        "url": "https://github.com/vinhnx/VTCode/releases/download/0.192.0/vtcode-0.192.0-x86_64-unknown-linux-musl.tar.gz",
-        "sha256": "7c9f5a59697e3cd93dcffb4c41a2d3639aadfa44e833244d67ab64c987db7c18",
+        "url": "https://github.com/vinhnx/VTCode/releases/download/0.192.3/vtcode-0.192.3-x86_64-unknown-linux-musl.tar.gz",
+        "sha256": "3c7718a48312253b11ad3775e157c3c0c5a22744a3ae69062eb00895672a52db",
         "arch": "x86_64"
       }
     }
@@ -151,7 +151,7 @@
     "package": "freehand-ai",
     "registry": "pypi",
     "python": "3.12",
-    "version": "0.1.5",
+    "version": "0.1.6",
     "executable": "freehand",
     "tool": "bash",
     "evidence": "provider"
@@ -176,20 +176,20 @@
   },
   "fx": {
     "package": "fx",
-    "version": "0.0.20",
+    "version": "0.0.21",
     "executable": "fx",
     "tool": "shell",
     "evidence": "provider",
     "loopback_gateway": true,
     "assets": {
       "arm64": {
-        "url": "https://github.com/vercel-labs/fx/releases/download/v0.0.20/fx-linux-aarch64.tar.gz",
-        "sha256": "cbe0e41a57e031d841f333a83ca18acc3dd0a33943ecbe91a428420a6adb72c8",
+        "url": "https://github.com/vercel-labs/fx/releases/download/v0.0.21/fx-linux-aarch64.tar.gz",
+        "sha256": "4577b9ee7bdd052a4ff77301b7205ddf39fad1ad7060a1535e9a9b18ef015bfa",
         "arch": "aarch64"
       },
       "x64": {
-        "url": "https://github.com/vercel-labs/fx/releases/download/v0.0.20/fx-linux-x86_64.tar.gz",
-        "sha256": "20bd61ac3d0558344d540f114d05088fc9f9f4cfeacfed394e785c9ac5af684a",
+        "url": "https://github.com/vercel-labs/fx/releases/download/v0.0.21/fx-linux-x86_64.tar.gz",
+        "sha256": "60aed37d851e524c262187e4b7a3403ed6a85581f0dbf735a1f71b01467a22b1",
         "arch": "x86_64"
       }
     }
@@ -198,33 +198,33 @@
     "package": "mistral-vibe",
     "registry": "pypi",
     "python": "3.12",
-    "version": "3.2.4",
+    "version": "3.2.7",
     "executable": "vibe",
     "tool": "bash",
     "evidence": "provider"
   },
   "oh-my-pi": {
     "package": "oh-my-pi",
-    "version": "19.7.1",
+    "version": "19.8.4",
     "executable": "omp",
     "tool": "bash",
     "evidence": "provider",
     "assets": {
       "arm64": {
-        "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.7.1/omp-linux-arm64",
-        "sha256": "b0a48fe3b18b61249f063d5a53c2fd82c148028a2fd681250c9cef7efaacb942",
+        "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.8.4/omp-linux-arm64",
+        "sha256": "11d822b7dbb90ccd947cd400f9349cbd6bddf622cf1f8f0471cbc07e9744306e",
         "arch": "aarch64"
       },
       "x64": {
-        "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.7.1/omp-linux-x64",
-        "sha256": "1089af270361ddbd299e1a0720dc5c428cf237529cc991af968eb3c83f930f1d",
+        "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.8.4/omp-linux-x64",
+        "sha256": "b98d5e0703efd79d47f9fd6ee1249177a2461470297d1c7826a8dbbc0e24161a",
         "arch": "x86_64"
       }
     }
   },
   "letta-code": {
     "package": "@letta-ai/letta-code",
-    "version": "0.34.103",
+    "version": "0.34.108",
     "executable": "letta",
     "tool": "Bash",
     "evidence": "provider",
@@ -319,34 +319,34 @@
   },
   "minimax-code": {
     "package": "@minimax-ai/code",
-    "version": "0.8.8",
+    "version": "0.8.9",
     "executable": "mcode",
     "tool": "bash",
     "evidence": "provider"
   },
   "grok-build": {
     "package": "grok-build",
-    "version": "1.0.112",
+    "version": "1.0.116",
     "executable": "grok",
     "tool": "run_terminal_command",
     "evidence": "provider",
     "loopback_gateway": true,
     "assets": {
       "arm64": {
-        "url": "https://x.ai/cli/grok-1.0.112-linux-aarch64",
-        "sha256": "9c6df4f65f27989298260b52bc206404472b2b878b803cf094115fbac07b9d27",
+        "url": "https://x.ai/cli/grok-1.0.116-linux-aarch64",
+        "sha256": "a6ca2d0d93579b4f035037e791e0c2079929a4c905ce61a6fe037ce82636f07c",
         "arch": "aarch64"
       },
       "x64": {
-        "url": "https://x.ai/cli/grok-1.0.112-linux-x86_64",
-        "sha256": "ceafd11e39f97a608b7ff467bc7830a4f2102ae5ca2465445f032c12e2233145",
+        "url": "https://x.ai/cli/grok-1.0.116-linux-x86_64",
+        "sha256": "96b7d436d7405eb8b4da5ad5fd9f97c900b8d63175682aa41db119a5ec1c29c0",
         "arch": "x86_64"
       }
     }
   },
   "droid": {
     "package": "@factory/cli",
-    "version": "1.36.0",
+    "version": "1.38.0",
     "executable": "droid",
     "tool": "Execute",
     "evidence": "provider",

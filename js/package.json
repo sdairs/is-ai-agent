@@ -1,6 +1,6 @@
 {
   "name": "@sdairs/is-ai-agent",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Detect whether a CLI or script is being invoked by an AI coding agent, and identify which one.",
   "keywords": [
     "ai",

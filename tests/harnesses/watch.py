@@ -49,7 +49,7 @@ def assess(before, after):
     return {"outcome": outcome, "changes": changes, "candidates": candidates}
 
 
-def execute(harness, spec):
+def execute(harness, spec, probe_bin=None):
     original = run.HARNESS[harness]
     output = run.ROOT / "target/harness-runs" / harness
     previous = set(output.glob("*/report.json"))
@@ -58,7 +58,7 @@ def execute(harness, spec):
         # run.py emits schema-validated reports; keep console output concise.
         # Public build progress is still emitted by the build subprocess.
         with contextlib.redirect_stdout(io.StringIO()):
-            run.run(SimpleNamespace(harness=harness, discover=True, skip_build=False))
+            run.run(SimpleNamespace(harness=harness, discover=True, skip_build=False, probe_bin=probe_bin))
         created = set(output.glob("*/report.json")) - previous
         if len(created) != 1:
             raise ValueError("Expected one fresh report")
@@ -93,6 +93,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--harness", choices=list(run.HARNESS), required=True)
     parser.add_argument("--candidate", default="latest", help="latest, or an exact public release (Hermes: latest only)")
+    parser.add_argument("--probe-bin", help="Use a prebuilt Linux agent-probe binary instead of compiling Rust inside Docker")
     args = parser.parse_args()
     pinned = run.HARNESS[args.harness]
     destination = run.ROOT / "target/harness-watch" / args.harness / uuid.uuid4().hex
@@ -102,8 +103,8 @@ def main():
         candidate = releases.resolve(args.harness, pinned, args.candidate)
         result["candidate_version"] = candidate["version"]
         (destination / "resolved.json").write_text(json.dumps(candidate, indent=2) + "\n")
-        before = execute(args.harness, pinned)
-        after = execute(args.harness, candidate)
+        before = execute(args.harness, pinned, probe_bin=args.probe_bin)
+        after = execute(args.harness, candidate, probe_bin=args.probe_bin)
         result["runs"] = {name: {"status": report["status"], "stage": report["stage"]}
                           for name, report in [("baseline", before), ("candidate", after)]}
         for name, report in [("baseline", before), ("candidate", after)]:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bump the monorepo version across VERSION and every language manifest."""
+"""Bump the monorepo version across VERSION, every language manifest, and versioned README snippets."""
 
 from __future__ import annotations
 
@@ -11,8 +11,23 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SEMVER_RE = re.compile(
-    r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$"
+SEMVER_PART = (
+    r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
+)
+CARGO_VER_PART = (
+    r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)?"
+)
+SEMVER_RE = re.compile(rf"^{SEMVER_PART}$")
+CARGO_README_RE = re.compile(
+    rf'^((?:#\s*)?is-ai-agent\s*=\s*(?:\{{\s*version\s*=\s*)?")({CARGO_VER_PART})(")',
+    re.MULTILINE,
+)
+MAVEN_COORD_RE = re.compile(rf"(io\.github\.sdairs:is-ai-agent:)({SEMVER_PART})")
+MAVEN_XML_RE = re.compile(
+    r"(<artifactId>is-ai-agent</artifactId>\s*<version>)([^<]+)(</version>)"
+)
+CMAKE_FETCHCONTENT_RE = re.compile(
+    rf"(GIT_REPOSITORY\s+https://github\.com/sdairs/is-ai-agent\.git\s*\n\s*GIT_TAG\s+v)({SEMVER_PART})"
 )
 
 
@@ -27,6 +42,15 @@ def validate_semver(version: str) -> str:
 
 def cmake_numeric_version(version: str) -> str:
     return version.split("-", 1)[0]
+
+
+def cargo_readme_version(version: str) -> str:
+    if "-" in version:
+        return version
+    major, minor, _patch = version.split(".", 2)
+    if major == "0" and minor == "0":
+        return version
+    return f"{major}.{minor}"
 
 
 def replace_toml_section_version(text: str, section: str, new_version: str) -> tuple[str, str]:
@@ -130,6 +154,75 @@ def replace_cmake(text: str, new_cmake_version: str) -> tuple[str, str]:
     return updated, old_version
 
 
+def replace_all_regex(
+    text: str,
+    pattern: re.Pattern[str],
+    new_version: str,
+    description: str,
+    *,
+    has_trailing_group: bool = True,
+) -> tuple[str, list[str]]:
+    matches = [m.group(2).strip() for m in pattern.finditer(text)]
+    if not matches:
+        raise ValueError(f"Could not locate {description}")
+    if has_trailing_group:
+        updated = pattern.sub(lambda m: f"{m.group(1)}{new_version}{m.group(3)}", text)
+    else:
+        updated = pattern.sub(lambda m: f"{m.group(1)}{new_version}", text)
+    return updated, matches
+
+
+def replace_root_readme(text: str, new_version: str, new_cargo_version: str) -> tuple[str, str]:
+    updated, old_cargo = replace_all_regex(
+        text, CARGO_README_RE, new_cargo_version, "Cargo.toml snippet in README.md"
+    )
+    updated, old_java_table = replace_all_regex(
+        updated,
+        MAVEN_COORD_RE,
+        new_version,
+        "Java Maven coordinate in README.md",
+        has_trailing_group=False,
+    )
+    updated, old_java_xml = replace_all_regex(
+        updated, MAVEN_XML_RE, new_version, "Java Maven XML snippet in README.md"
+    )
+    updated, old_cpp = replace_all_regex(
+        updated,
+        CMAKE_FETCHCONTENT_RE,
+        new_version,
+        "C++ FetchContent GIT_TAG in README.md",
+        has_trailing_group=False,
+    )
+    old_full = ", ".join(dict.fromkeys([*old_java_table, *old_java_xml, *old_cpp]))
+    old_cargo_str = ", ".join(dict.fromkeys(old_cargo))
+    return updated, f"{old_full} (cargo {old_cargo_str})"
+
+
+def replace_java_readme(text: str, new_version: str) -> tuple[str, str]:
+    updated, old_xml = replace_all_regex(
+        text, MAVEN_XML_RE, new_version, "Maven XML snippet in java/README.md"
+    )
+    updated, old_gradle = replace_all_regex(
+        updated,
+        MAVEN_COORD_RE,
+        new_version,
+        "Gradle snippet in java/README.md",
+        has_trailing_group=False,
+    )
+    return updated, ", ".join(dict.fromkeys([*old_xml, *old_gradle]))
+
+
+def replace_cpp_readme(text: str, new_version: str) -> tuple[str, str]:
+    updated, old_cpp = replace_all_regex(
+        text,
+        CMAKE_FETCHCONTENT_RE,
+        new_version,
+        "CMake FetchContent GIT_TAG in cpp/README.md",
+        has_trailing_group=False,
+    )
+    return updated, ", ".join(dict.fromkeys(old_cpp))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("new_version", help="New semver version (e.g. 0.9.0 or 0.9.0-rc.1)")
@@ -147,6 +240,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     new_cmake = cmake_numeric_version(new_version)
+    new_cargo = cargo_readme_version(new_version)
 
     targets: list[tuple[Path, str, str, str]] = []
 
@@ -168,6 +262,13 @@ def main(argv: list[str] | None = None) -> int:
     plan("csharp/src/IsAiAgent/IsAiAgent.csproj", replace_csproj, new_version)
     plan("CMakeLists.txt", replace_cmake, new_cmake)
     plan("cpp/CMakeLists.txt", replace_cmake, new_cmake)
+    plan(
+        "README.md",
+        lambda text, _: replace_root_readme(text, new_version, new_cargo),
+        f"{new_version} (cargo {new_cargo})",
+    )
+    plan("java/README.md", replace_java_readme, new_version)
+    plan("cpp/README.md", replace_cpp_readme, new_version)
 
     action = "Would update" if args.dry_run else "Updated"
     for path, old_ver, target_ver, updated in targets:

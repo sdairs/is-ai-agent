@@ -12,6 +12,7 @@ behavioral parity across every other selected language.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import difflib
 import json
 import os
@@ -25,6 +26,14 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 ALL_LANGS = ("rust", "go", "js", "python", "java", "csharp", "cpp")
+
+
+def dotnet_env() -> dict[str, str]:
+    env = dict(os.environ)
+    env.setdefault("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
+    env.setdefault("DOTNET_NOLOGO", "1")
+    env.setdefault("DOTNET_SKIP_FIRST_TIME_EXPERIENCE", "1")
+    return env
 
 
 def resolve_tool(name: str, env: dict[str, str]) -> tuple[str, dict[str, str]]:
@@ -201,18 +210,21 @@ def run_csharp(payload: bytes, tmp: Path) -> bytes:
         "-v",
         "q",
     ]
+    env = dotnet_env()
     try:
-        run_cmd(base_cmd, cwd=ROOT, label="csharp build")
+        run_cmd(base_cmd, cwd=ROOT, env=env, label="csharp build")
     except RuntimeError as exc:
         if "Unable to load the service index" not in str(exc):
             raise
         run_cmd(
             [*base_cmd, f"-p:RestoreSources={empty_source}"],
             cwd=ROOT,
+            env=env,
             label="csharp build (offline)",
         )
     return run_cmd(
         ["dotnet", str(out_dir / "IsAiAgent.Conformance.dll")],
+        env=env,
         stdin_bytes=payload,
         label="csharp driver",
     ).stdout
@@ -405,7 +417,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help="Reference language for cross-language diffing (default: rust).",
     )
+    parser.add_argument(
+        "-j",
+        "--jobs",
+        type=int,
+        default=0,
+        help="Max concurrent language drivers (default: 0 = all selected in parallel).",
+    )
     args = parser.parse_args(argv)
+
+    if args.jobs < 0:
+        parser.error("--jobs must be >= 0")
 
     if args.langs:
         selected = list(dict.fromkeys(args.langs))
@@ -443,12 +465,24 @@ def main(argv: list[str] | None = None) -> int:
     outputs: dict[str, dict[str, Any]] = {}
     timings: dict[str, float] = {}
 
+    def execute_lang(lang: str, tmp: Path) -> tuple[float, bytes]:
+        start = time.monotonic()
+        raw = RUNNERS[lang](request_payload, tmp)
+        return time.monotonic() - start, raw
+
+    max_workers = len(args.selected) if args.jobs == 0 else min(args.jobs, len(args.selected))
+    wall_start = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="is-ai-agent-conformance-") as tmp_str:
         tmp = Path(tmp_str)
+        if max_workers <= 1:
+            raw_results = {lang: execute_lang(lang, tmp) for lang in args.selected}
+        else:
+            with ThreadPoolExecutor(max_workers=max_workers) as executor:
+                futures = {lang: executor.submit(execute_lang, lang, tmp) for lang in args.selected}
+                raw_results = {lang: futures[lang].result() for lang in args.selected}
+
         for lang in args.selected:
-            start = time.monotonic()
-            raw = RUNNERS[lang](request_payload, tmp)
-            elapsed = time.monotonic() - start
+            elapsed, raw = raw_results[lang]
             timings[lang] = elapsed
             try:
                 outputs[lang] = json.loads(raw.decode("utf-8"))
@@ -459,6 +493,7 @@ def main(argv: list[str] | None = None) -> int:
                     file=sys.stderr,
                 )
                 return 1
+    wall_elapsed = time.monotonic() - wall_start
 
     ref_lang = args.reference
     ref_errors = validate_reference(ref_lang, outputs[ref_lang], cases, expected_agents)
@@ -495,14 +530,14 @@ def main(argv: list[str] | None = None) -> int:
     print()
     print(f"  {'Language':<10} {'Status':<8} {'Elapsed':>9}")
     print(f"  {'-' * 10} {'-' * 8} {'-' * 9}")
-    total_time = 0.0
+    sum_time = 0.0
     for lang in args.selected:
         t = timings[lang]
-        total_time += t
+        sum_time += t
         status = "REF OK" if lang == ref_lang else "MATCH"
         print(f"  {lang:<10} {status:<8} {t:>8.2f}s")
     print(f"  {'-' * 10} {'-' * 8} {'-' * 9}")
-    print(f"  {'total':<10} {'PASS':<8} {total_time:>8.2f}s")
+    print(f"  {'wall':<10} {'PASS':<8} {wall_elapsed:>8.2f}s (sum {sum_time:.2f}s)")
     return 0
 
 

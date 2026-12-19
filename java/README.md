@@ -10,14 +10,14 @@ Zero-dependency Java 17 library to detect whether the current process is being i
 <dependency>
     <groupId>io.github.sdairs</groupId>
     <artifactId>is-ai-agent</artifactId>
-    <version>0.9.0</version>
+    <version>0.10.0</version>
 </dependency>
 ```
 
 ### Gradle
 
 ```kotlin
-implementation("io.github.sdairs:is-ai-agent:0.9.0")
+implementation("io.github.sdairs:is-ai-agent:0.10.0")
 ```
 
 ## Quick Start

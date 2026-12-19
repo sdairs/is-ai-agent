@@ -24,7 +24,7 @@ Detect whether a CLI, library, or script is being run by an AI coding agent — 
 | **Go** (1.21+) | `go get github.com/sdairs/is-ai-agent` | `0` | [pkg.go.dev](https://pkg.go.dev/github.com/sdairs/is-ai-agent) · [Quickstart](#go) |
 | **JavaScript / TypeScript** (Node 18+, ESM+CJS) | `npm install @sdairs/is-ai-agent` | `0` | [`js/README.md`](js/README.md) · [Quickstart](#javascript--typescript) |
 | **Python** (3.9+, PEP 561 typed) | `pip install is-ai-agent` | `0` | [`python/README.md`](python/README.md) · [Quickstart](#python) |
-| **Java** (17+) | `io.github.sdairs:is-ai-agent:0.9.0` | `0` | [`java/README.md`](java/README.md) · [Quickstart](#java-17) |
+| **Java** (17+) | `io.github.sdairs:is-ai-agent:0.10.0` | `0` | [`java/README.md`](java/README.md) · [Quickstart](#java-17) |
 | **C# / .NET** (`netstandard2.1`, `net8.0`, NativeAOT) | `dotnet add package IsAiAgent` | `0` | [`csharp/README.md`](csharp/README.md) · [Quickstart](#c--net) |
 | **C++17** (header-only / single-header) | CMake `FetchContent` or `is_ai_agent.hpp` | `0` | [`cpp/README.md`](cpp/README.md) · [Quickstart](#c17) |
 | **CLI** (Linux, macOS, Windows) | `curl …/install.sh \| sh` / `mise` / `cargo` | static binary | [Command-line tool](#command-line-tool) |
@@ -41,9 +41,9 @@ Or add to `Cargo.toml` (optional `serde` feature adds `Serialize`/`Deserialize` 
 
 ```toml
 [dependencies]
-is-ai-agent = "0.9"
-# is-ai-agent = { version = "0.9", features = ["serde"] }
-# is-ai-agent = { version = "0.9", default-features = false }
+is-ai-agent = "0.10"
+# is-ai-agent = { version = "0.10", features = ["serde"] }
+# is-ai-agent = { version = "0.10", default-features = false }
 ```
 
 ```rust
@@ -154,7 +154,7 @@ Pure Python 3.9+ standard library with PEP 561 `py.typed` typing. See [`python/R
 <dependency>
     <groupId>io.github.sdairs</groupId>
     <artifactId>is-ai-agent</artifactId>
-    <version>0.9.0</version>
+    <version>0.10.0</version>
 </dependency>
 ```
 
@@ -211,7 +211,7 @@ include(FetchContent)
 FetchContent_Declare(
     is_ai_agent
     GIT_REPOSITORY https://github.com/sdairs/is-ai-agent.git
-    GIT_TAG        v0.9.0
+    GIT_TAG        v0.10.0
 )
 FetchContent_MakeAvailable(is_ai_agent)
 target_link_libraries(my_app PRIVATE is_ai_agent::is_ai_agent)
